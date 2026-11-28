@@ -1,5 +1,5 @@
 package memtable
 
-type HashMapMemTable {
+type HashMapMemTable struct {
 
 }
