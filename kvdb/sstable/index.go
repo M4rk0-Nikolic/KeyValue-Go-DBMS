@@ -22,19 +22,11 @@ func (index IndexEntry)Serialize struct {
 func DeserializeIndexEntry(data []byte) (IndexEntry, error) {
     var value IndexEntry
 
-    offset, n := binary.Uvarint(data)
-    if n <= 0 {
-        return value, errors.New("Invalid offset")
-    }
-    value.Offset = offset
-    data = data[n:]
+    value.Offset, err = ReadUvarint(&data)
+    if err != nil { return value, err }
 
-    keyLength, n = binary.Uvarint(data)
-    if n <= 0 {
-        return value, errors.New("Invalid key length")
-    }
-    value.KeyLength = keyLength
-    data = data[n:]
+    value.KeyLength, err = ReadUvarint(&data)
+    if err != nil { return value, err }
 
     if keyLength > uint64(len(data)) {
         return value, errors.New("Incomplete key")

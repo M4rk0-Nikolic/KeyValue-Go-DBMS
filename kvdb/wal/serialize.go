@@ -130,7 +130,7 @@ func DeserializeEntry(data []byte) (Entry, int, error) {
 	return entry, offset, nil
 }
 
-func SerializeFragment(fragment Fragment) []byte{
+func (fragment Fragment)SerializeFragment() []byte{
 	result := make([]byte, fragment.Size + SizeSize + CrcSize + TypeSize)
 	
 	binary.LittleEndian.PutUint32(result, fragment.CRC)

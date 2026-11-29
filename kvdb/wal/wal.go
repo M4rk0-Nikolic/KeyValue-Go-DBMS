@@ -8,7 +8,7 @@ import (
 	"os"
 	"hash/crc32"
 	"strconv"
-	bm "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/bm"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/config"
 )
 
@@ -219,11 +219,12 @@ func (segwal *SegWAL) Append(records []record.Record) error{
 			blockIndex = 0
 		}
 
-		remaining := segmentSize - (segwal.SegmentBytes % BlockSize)
+		remaining := BlockSize - (segwal.SegmentBytes % BlockSize)
 
-		if remaining < TOTAL {
+		if remaining < Total {
 			copy(block[BlockSize - remaining: BlockSize], make([]byte, remaining))
 			segwal.BlockManager.Write(segwal.HotSegment.Path, blockIndex, block)
+			continue
 		}
 
 		n := min(len(data), remaining-7)
@@ -243,12 +244,12 @@ func (segwal *SegWAL) Append(records []record.Record) error{
 
 		payload := data[:n]
 
-		copy(block[BlockSize-remaining:], SerializeFragment(Fragment{ 
+		copy(block[BlockSize-remaining:], Fragment{ 
 			Type: typ,
 			Payload: payload,
 			Hash := crc32.ChecksumIEEE(payload),
 			Size := len(payload)
-		}))
+		}.SerializeFragment())
 
 		BlockManager.WriteBlock(segwal.HotSegment.Path, blockIndex, block)
 

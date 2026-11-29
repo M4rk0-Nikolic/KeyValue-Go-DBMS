@@ -4,6 +4,8 @@ BlockManager:
   BlockCacheSize: 0
 WAL:
   LengthOfSegInBlocks: 0
+SStable:
+  SummarySparcity: 0
 Memtable:
   MaxSizeInKB: 0
   MaxAmountOfEntries: 0

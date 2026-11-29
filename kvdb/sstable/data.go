@@ -27,12 +27,8 @@ func (value ValueEntry)Serialize struct {
 func DeserializeValueEntry(data []byte) (ValueEntry, error) {
     var value ValueEntry
 
-    timestamp, n := binary.Uvarint(data)
-    if n <= 0 {
-        return value, errors.New("Invalid timestamp")
-    }
-    value.Timestamp = timestamp
-    data = data[n:]
+    value.Timestamp, err = ReadUvarint(&data)
+    if err != nil { return value, err }
 
     if len(data) < 1 {
         return value, errors.New("Missing tombstone")
@@ -41,18 +37,14 @@ func DeserializeValueEntry(data []byte) (ValueEntry, error) {
     value.Tombstone = data[0] == 1
     data = data[1:]
 
-    valueLength, n = binary.Uvarint(data)
-    if n <= 0 {
-        return value, errors.New("Invalid value length")
-    }
-    data = data[n:]
-    value.ValueLength = valueLength
+    value.ValueLength, err = ReadUvarint(&data)
+    if err != nil { return value, err }
 
-    if valueLength > uint64(len(data)) {
+    if value.valueLength > uint64(len(data)) {
         return value, errors.New("Incomplete value")
     }
 
-    value.Value = make([]byte, valueLength)
+    value.Value = make([]byte, value.valueLength)
     copy(value.Value, data[:])
 
     return value, nil
