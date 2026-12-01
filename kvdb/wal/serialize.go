@@ -1,8 +1,6 @@
 package wal
 
-import (
-	"encoding/binary"
-)
+import "encoding/binary"
 
 const (
 	CrcSize = 4

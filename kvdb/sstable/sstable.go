@@ -10,38 +10,47 @@ import (
 var BlockSize uint64 = config.Global.BlockManager.BlockSizeInKB * 1024
 
 type SSTable interface{
+	Seek(key string) uint64
 	Get(key string) Record, bool, error
 
 	NewIterator() (Iterator, error)
     NewPrefixIterator(prefix string) (Iterator, error)
     NewRangeIterator(min, max string) (Iterator, error)
 
+	CheckBloomFilter() bool
 	ValidateMerkleTree() uint64, error
 }
 
 type SSTable struct{
 	Path string
 	BlockManager *bm.BlockManager
-	CurrentOffset uint64
+	FileOffset uint64
 }
 
-func GenerateTable(records []Record, filename string) *SStable {
-	for _, record := range records {
-		valueEntry := ValueEntry {
-			Timestamp: record.Timestamp,
-			Tombstone: record.Tombstone,
-			ValueLength: uint64(len(record.Value)),
-			Value: record.Value
-		}
+func (sstable SSTable) Seek(key string) uint64 {
 
-		serialized = valueEntry.Serialize()
-
-		IndexEntry {
-			Offset uint64
-			KeyLength len(Record.Key),
-			Key: Record.Key
-		}
-	}
-
-	
 }
+
+func (sstable SSTable) Get(key string) Record, bool, error {
+
+}
+
+func (sstable SSTable) NewIterator() Iterator, error {
+
+}
+
+func (sstable SSTable) NewPrefixIterator(prefix string) Iterator, error {
+
+}
+
+func (sstable SSTable) NewRangeIterator(min, max string) Iterator, error {
+
+}
+
+func (sstable SSTable) CheckBloomFilter(key string) bool {
+
+}
+func (sstable SSTable) ValidateMerkleTree(key string) uint64, error {
+
+}
+

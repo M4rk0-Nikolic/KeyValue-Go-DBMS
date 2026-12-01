@@ -85,18 +85,15 @@ func (segwal SegWAL)Recover(memtable *memtable.Memtable){
 		return err2
 	}
 
-	var wal_logs []WALSegment = []WALSegment{}
+	var walLogs []WALSegment = []WALSegment{}
 
 	for _, entry := range entries{
 		if !entry.IsDir(){
 			if (strings.HasPrefix(entry.Name(), "wal_")) &&  (strings.HasSufix(entry.Name(), ".log")){
-				wal_logs = append(wal_logs, WALSegment{ SequenceNumber: uint16(_) Path: entry.Name() })
+				walLogs = append(walLogs, WALSegment{ SequenceNumber: uint16(_) Path: entry.Name() })
 			}
 		}
 	}
-
-	// Determine which WAL Segments have been flushed to disk via MANIFEST file
-	// Remaining WAL Segments need to be replayed
 
 	toBeReplayed := entries
 	maxBlock := BlocksInSegment

@@ -9,6 +9,7 @@ import (
 type Config struct {
     BlockManager BlockManagerConfig `yaml:"BlockManager"`
 	WAL WALConfig `yaml:"WAL"`
+	SStable SStableConfig `yaml:"SStable"`
 }
 
 type BlockManagerConfig struct {
@@ -19,6 +20,11 @@ type BlockManagerConfig struct {
 type WALConfig struct {
     LengthOfSegInBlocks uint64 `yaml:"LengthOfSegInBlocks"`
 }
+
+type SStableConfig struct {
+    SummarySparcity uint64 `yaml:"SummarySparcity"`
+}
+
 func LoadConfig(){
 	file, err := os.ReadFile("config.yaml")
 	var Global Config
