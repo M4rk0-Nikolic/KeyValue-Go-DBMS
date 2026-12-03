@@ -9,7 +9,7 @@ type ValueEntry struct {
 	Value []byte
 }
 
-func (value ValueEntry)Serialize struct {
+func (value ValueEntry)Serialize() []byte {
     buffer := []byte{}
 
     buffer = binary.AppendUvarint(buffer, value.Timestamp)

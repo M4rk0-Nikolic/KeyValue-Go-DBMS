@@ -7,11 +7,11 @@ type Section struct {
 
 type Footer struct {
     DataOffset       Section
-    FilterOffset     Section
     SummaryOffset    Section
     IndexOffset      Section
     HashIndexOffset  Section
     MetadataOffset   Section
+    FilterOffset     Section
 }
 
 func (footer Footer)Serialize struct {
@@ -19,9 +19,6 @@ func (footer Footer)Serialize struct {
 
     buffer = binary.AppendUvarint(buffer, footer.DataOffset.Start)
     buffer = binary.AppendUvarint(buffer, footer.DataOffset.End)
-
-    buffer = binary.AppendUvarint(buffer, footer.FilterOffset.Start)
-    buffer = binary.AppendUvarint(buffer, footer.FilterOffset.End)
 
     buffer = binary.AppendUvarint(buffer, footer.SummaryOffset.Start)
     buffer = binary.AppendUvarint(buffer, footer.SummaryOffset.End)
@@ -34,6 +31,9 @@ func (footer Footer)Serialize struct {
 
     buffer = binary.AppendUvarint(buffer, footer.MetadataOffset.Start)
     buffer = binary.AppendUvarint(buffer, footer.MetadataOffset.End)
+
+    buffer = binary.AppendUvarint(buffer, footer.FilterOffset.Start)
+    buffer = binary.AppendUvarint(buffer, footer.FilterOffset.End)
 
     return buffer
 }

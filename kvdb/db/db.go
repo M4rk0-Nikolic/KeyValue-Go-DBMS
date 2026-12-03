@@ -4,14 +4,15 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/config"
 )
 
+var ConsoleOrServer uint64 = config.Global
 
 type DB struct {
 	BlockManager *bm.BlockManager
 	WAL *wal.SegWAL
 }
-
 
 func (d *DB) Get(key string) ([]byte, error){
 

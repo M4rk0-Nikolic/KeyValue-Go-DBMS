@@ -6,3 +6,15 @@ type Iterator interface {
 	Next() Record, bool 
 	Stop()
 }
+
+type lsmIterator struct {
+
+}
+
+func (it *lsmIterator) Next() (record.Record, bool) {
+
+}
+
+func (it *lsmIterator) Stop() {
+
+}

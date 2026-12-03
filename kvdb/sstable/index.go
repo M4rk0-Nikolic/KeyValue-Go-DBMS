@@ -8,25 +8,26 @@ type IndexEntry struct {
 	Key []byte
 }
 
-func (index IndexEntry)Serialize struct {
+func (index IndexEntry)Serialize() []byte {
     buffer := []byte{}
 
     buffer = binary.AppendUvarint(buffer, index.Offset)
 
     buffer = binary.AppendUvarint(buffer, index.KeyLength)
 
-    buffer = append(buffer, value.Value...)
+    buffer = append(buffer, index.Key...)
     return buffer
 }
 
 func DeserializeIndexEntry(data []byte) (IndexEntry, error) {
     var value IndexEntry
 
-    value.Offset, err = ReadUvarint(&data)
+    value.Offset, err := ReadUvarint(&data)
     if err != nil { return value, err }
 
-    value.KeyLength, err = ReadUvarint(&data)
+    keyLength, err := ReadUvarint(&data)
     if err != nil { return value, err }
+    value.KeyLength
 
     if keyLength > uint64(len(data)) {
         return value, errors.New("Incomplete key")

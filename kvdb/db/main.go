@@ -9,8 +9,8 @@ func main() {
 	wal := wal.NewSegWAL()
 
 	db := db.DB{
-		BlockManager: manager
-		WAL: wal
+		BlockManager: manager,
+		WAL: wal,
 	}
-	fmt.Println("Hello, World!")
+
 }

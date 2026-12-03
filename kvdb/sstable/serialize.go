@@ -16,7 +16,8 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 	var IndexOffsets []uint64
 	var BlockHashes []Hash
 	var fileOffset uint64 = 0
-	var fileName string = "sstable_" + strconv.Itoa(generation) 
+	var fileName string = "sstable_" + strconv.Itoa(generation)
+	var recordCount uint64 = 0 
 
 	var dataOffset Section = Section{}
     var filterOffset Section = Section{}
@@ -44,7 +45,7 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 
 		fileOffset += bytesWritten
 		BlockHashes = append(BlockHashes, hashes)
-
+		recordCount++
 	}
 	dataOffset.End = fileOffset
 	i.Close()
@@ -113,23 +114,36 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 
 	// Then Filter Block
 	filterOffset.Start = fileOffset
-	for i, hasNext := iterator.Next(); hasNext == true; {
-		
+	
+	filter := probabilistic.CreateBloomFilter(recordCount, float64(0.05)).Serialize()
+	bytesWritten, hashes, err := SstableWrite(filter, fileOffset, fileName, blockManager, true)
+	if err != nil{
+		return err
 	}
+
 	filterOffset.Start = fileOffset
 	i.Close()
 
 	// Finally Footer Block
-	for i, hasNext := iterator.Next(); hasNext == true; {
-		footer := Footer {
-			
-		}.Serialize()
+	footer := Footer {
+		DataOffset: dataOffset,
+		FilterOffset: filterOffset, 
+		SummaryOffset: summaryOffset,
+		IndexOffset: indexOffset,
+		HashIndexOffset: hashIndexOffset,
+		MetadataOffset: metadataOffset,
+	}
 
+	bytesWritten, hashes, err := SstableWrite(footer.Serialize(), fileOffset, fileName, blockManager, true)
+	if err != nil{
+		return err
 	}
 	i.Close()
 
-
 	return SSTable{
-
+		Path: fileName,
+		BlockManager: blockManager,
+		FileOffset: fileOffset,
+		Footer: footer
 	}
 }

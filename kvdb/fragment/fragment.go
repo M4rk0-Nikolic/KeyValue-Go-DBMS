@@ -11,7 +11,7 @@ import (
 
 var BlockSize uint64 = config.Global.BlockManager.BlockSizeInKB * 1024
 
-func ReadSingleFragment(data []byte) Fragment, bool,  error{
+func ReadSingleFragment(data []byte) (Fragment, bool, error){
 	for !(len(data) < Total) {
 		fragmentHeader := data[:Total]
 		expectedCrc32 := binary.LittleEndian.Uint32(fragmentHeader)
@@ -28,12 +28,12 @@ func ReadSingleFragment(data []byte) Fragment, bool,  error{
 			CRC: expectedCrc32,
 			Size: size,
 			Type: typ,
-			Payload: data[Total:Total+int(size)]
+			Payload: data[Total:Total+int(size)],
 		}, isFinished, nil
 	}
 }
 
-func CreateFragmentedPayload(data []byte, remaining uint64) []byte, error { 
+func CreateFragmentedPayload(data []byte, remaining uint64) ([]byte, error) { 
 	output := make([]byte, 0)
 
 	var first bool = true
@@ -66,7 +66,7 @@ func CreateFragmentedPayload(data []byte, remaining uint64) []byte, error {
 			Type: typ,
 			Payload: payload,
 			Hash := crc32.ChecksumIEEE(payload),
-			Size := len(payload)
+			Size := len(payload),
 		}.SerializeFragment())
 
 		data = data[n:]
@@ -74,7 +74,7 @@ func CreateFragmentedPayload(data []byte, remaining uint64) []byte, error {
 	}
 }
 
-func SstableWrite(payload []byte, fileOffset uint64, fileName string, blockManager *bm.BlockManager, getHashes bool) uint64, []sstable.Hash, error{
+func SstableWrite(payload []byte, fileOffset uint64, fileName string, blockManager *bm.BlockManager, getHashes bool) (uint64, []sstable.Hash, error){
 	data, err := CreateFragmentedPayload(payload)
 	var hashes []sstable.Hash = []sstable.Hash{}
 
@@ -117,4 +117,33 @@ func SstableWrite(payload []byte, fileOffset uint64, fileName string, blockManag
 	}
 
 	return len(data), hashes, nil
+}
+
+func SstableRead(fileOffset uint64, fileName string, blockManager *bm.BlockManager) ([]byte, uint64, error){
+	var fullEntry []byte
+	offset := fileOffset
+
+	for {
+		block := offset / BlockSize
+		remaining := offset % BlockSize
+
+		block, err := blockManager.ReadBlock(fileName, blockIdx)
+		if err != nil {
+			return nil, 0, err
+		}
+
+		fragment, isLast, err2 := ReadSingleFragment(block[posInBlock:])
+		if err2 != nil {
+			return nil, 0, err2
+		}
+
+		fullEntry = append(fullEntry, fragment.Payload...)
+		offset += uint64(len(fragment.Payload)) + Total
+
+		if isLast {
+			break
+		}
+	}
+
+	return fullEntry, offset - fileOffset, nil
 }

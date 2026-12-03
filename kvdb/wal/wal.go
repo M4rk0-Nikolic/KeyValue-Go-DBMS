@@ -179,7 +179,7 @@ func (segwal *SegWAL) Append(records []record.Record) error{
 	if segwal.HotSegment == nil | len(segwal.Segments) == 0 {
 		newseg := WALSegment {
 			SequenceNumber: 1,
-			Path: GetSegPath(1)
+			Path: GetSegPath(1),
 		}
 		segwal.Segments = append(segwal.Segments, newseg)
 		segwal.HotSegment = newseg
@@ -197,11 +197,11 @@ func (segwal *SegWAL) Append(records []record.Record) error{
 		}
 	for _, record := range records {
 	walentry.Operations = append(walentry.Operations, Operation{
-			Tombstone: record.Tombstone
-			Key: record.Key
-			Value: record.Value
-			KeySize: len(record.Key)
-			ValueSize: len(record.Value)
+			Tombstone: record.Tombstone,
+			Key: record.Key,
+			Value: record.Value,
+			KeySize: len(record.Key),
+			ValueSize: len(record.Value),
 		})
 	}
 	data := walentry.Serialize()
@@ -245,7 +245,7 @@ func (segwal *SegWAL) Append(records []record.Record) error{
 			Type: typ,
 			Payload: payload,
 			Hash := crc32.ChecksumIEEE(payload),
-			Size := len(payload)
+			Size := len(payload),
 		}.SerializeFragment())
 
 		BlockManager.WriteBlock(segwal.HotSegment.Path, blockIndex, block)

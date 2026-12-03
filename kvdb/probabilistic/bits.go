@@ -18,7 +18,7 @@ func ChangeNthBitTo(array *[]uint64, n uint, flag uint) { // flag  0 to set to 0
 	}
 }
 
-func IsNthBitOne(array *[]uint64, n uint){
+func IsNthBitOne(array *[]uint64, n uint) bool{
 	len := array.Len()
 	block64offset = ((len + 63) >> 6) - 1
 

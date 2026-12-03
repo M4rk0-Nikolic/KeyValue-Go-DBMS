@@ -24,7 +24,7 @@ func CreateSkipList() *SkipList{
 		Head: &Node{
 			RightNode: nil,
 			Key: "", // Key "" signifies -inf while RightNode: nil signifies +inf, so here it is the head and the tail
-			Value: nil
+			Value: nil,
 		}
 	}
 }
@@ -78,7 +78,7 @@ func (skiplist *SkipList)Append(Key string, Value []byte) bool{
 	newnode := Node{
 		RightNode: make([]*Node, levels)
 		Key: Key,
-		Value: Value
+		Value: Value,
 	}
 
 	for i := 0; i < levels; i++ {

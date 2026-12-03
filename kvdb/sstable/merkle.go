@@ -69,7 +69,7 @@ func (m MerkleTree) Serialize() []byte {
     return result
 }
 
-func DeserializeMerkleTree(data []byte) (MerkleTree, error) {
+func DeserializeMerkleTree(data []byte) (*MerkleTree, error) {
     nodeCount, n := binary.Uvarint(data)
     if n <= 0 {
         return MerkleTree{}, errors.New("Invalid node count")
@@ -86,7 +86,36 @@ func DeserializeMerkleTree(data []byte) (MerkleTree, error) {
         copy(hashes[i][:], data[i*32:(i+1)*32])
     }
 
-    return MerkleTree{
-        Hashes:     hashes
+    return &MerkleTree{
+        Hashes: hashes,
     }, nil
+}
+
+func CheckMerkleDifferences(trusted *MerkleTree, read *MerkleTree) []int {
+	poorBlocks := []int{}
+	queue := []int{0}
+
+	for len(queue) != 0{
+		pos := stack[0]
+		queue = queue[1:]
+
+		isLeaf := 2*pos + 1 >= len(trusted.Hashes)
+
+		if trusted.Hashes[pos] != read.Hashes[pos] {
+			if isLeaf {
+				poorBlocks = append(poorBlocks, pos)
+				continue
+			}
+			left := 2*pos + 1
+			right := 2*pos + 2
+
+			if left < len(trusted.Hashes) {
+				stack = append(stack, left)
+			}
+			if right < len(trusted.Hashes) {
+				stack = append(stack, right)
+			}
+		}
+	}
+	return poorBlocks
 }
