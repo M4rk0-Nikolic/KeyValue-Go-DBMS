@@ -8,7 +8,7 @@ func main() {
 	manager := bm.NewBlockManager()
 	wal := wal.NewSegWAL()
 
-	db := db.DB{
+	engine := engine.Engine{
 		BlockManager: manager,
 		WAL: wal,
 	}

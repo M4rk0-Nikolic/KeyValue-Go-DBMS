@@ -9,17 +9,27 @@ import (
 
 var ConsoleOrServer uint64 = config.Global
 
-type DB struct {
+// Keyspaces should have their own memtables, LSM trees etc. (According to the specifications)
+// So probably create multiple instances of Engine struct or something?
+// data/
+//	defualt/ <- defualt keyspace
+//		wal/
+//		sstable/
+//		blobs/
+//		MANIFEST
+//	otherkeyspace/
+
+type Engine struct {
 	BlockManager *bm.BlockManager
 	WAL *wal.SegWAL
 }
 
-func (d *DB) Get(key string) ([]byte, error){
+func (d *Engine) Get(key string) ([]byte, error){
 
 	return []byte(), nil
 }
 
-func (d *DB) PUT(key string, value any) error{
+func (d *Engine) Put(key string, value any) error{
 	var valueBytes []byte
 
 	switch v := valueBytes.(type){
@@ -34,7 +44,7 @@ func (d *DB) PUT(key string, value any) error{
 	return nil
 }
 
-func (d *DB) Delete(key any) error{
+func (d *Engine) Delete(key any) error{
 	var keyBytes []byte
 
 	switch v := key.(type){

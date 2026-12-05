@@ -8,103 +8,129 @@ import (
     "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/probabilistic"
 	"errors"
     "crypto/sha256"
+    "strings"
 )
 
 var BlockSize uint64 = config.Global.BlockManager.BlockSizeInKB * 1024
 var SummarySparcity uint64 = config.Global.SStable.SummarySparcity
 
 type SSTable interface{
+    Seek(key string) uint64, uint64, bool, bool, error
 	Get(key string) Record, bool, error
 
-	NewIterator() (Iterator, error)
-    NewPrefixIterator(prefix string) (Iterator, error)
-    NewRangeIterator(min, max string) (Iterator, error)
+	NewIterator() (*sstableIterator, error)
+    NewPrefixIterator(prefix string) (*sstableIterator, error)
+    NewRangeIterator(min, max string) (*sstableIterator, error)
 
 	CheckBloomFilter() bool
 	ValidateMerkleTree() uint64, error
 }
 
-type SSTable struct{
+type SSTableManager struct{
 	Path string
 	BlockManager *bm.BlockManager
 	FileOffset uint64
 	Footer Footer
 }
 
-func (sstable SSTable) Get(key string) (Record, bool, error) {
-	footerBlock := FileOffset / BlockSize
-	footer, read, err := DeserializeFooter(SstableRead(footerBlock, sstable.Path, sstable.BlockManager))
-	if err != nil{
-		return Record{}, false, err
-	}
+func (sstable SSTableManager) readFooter() (Footer, error) {
+    b, _, err := SstableRead(s.FileOffset, s.Path, s.BlockManager)
+    if err != nil {
+        return Footer{}, err
+    }
+    return DeserializeFooter(b)
+}
+
+// Note that the returned values here may not correspond to the same data entry and index entry
+// - first uint64 is for the data entry of the exact matching string key (for the Get() function of the sstable)
+// - second uint64 is for the first index entry >= to the key with the key as its prefix (for the iterators)
+func (sstable SSTableManager) Seek(key string) (uint64, uint64, bool, bool, error) {
+	footer, err := sstable.readFooter()
+	if err != nil{ return 0, 0, false, err }
 	pointer := footer.SummaryOffset.Start
 
-	// first two records in sparce index are the first and last keys then from there we have every xth key
-
+	// First two records in sparse index are the first and last keys then from there we have every xth key
 	// Summary smallest and largest 
-	minBytes, read, err := SstableRead(pointer, sstable.Path, sstable.BlockManager)
-	if err != nil{
-		return Record{}, false, err
-	}
-	pointer += read
+	b, read, err := SstableRead(pointer, s.Path, s.BlockManager)
+    if err != nil { return 0, 0, false, false, err }
+    pointer += read
+    minKey, err := DeserializeIndexEntry(b)
+    if err != nil { return 0, 0, false, false, err }
 
-	maxBytes, read, err := SstableRead(pointer, sstable.Path, sstable.BlockManager)
-	if err != nil{
-		return Record{}, false, err
-	}
-	pointer += read
+    b, read, err = SstableRead(pointer, s.Path, s.BlockManager)
+    if err != nil { return 0, 0, false, false, err }
+    pointer += read
+    maxKey, err := DeserializeIndexEntry(b)
+    if err != nil { return 0, 0, false, false, err }
 
-	minKey := DeserializeIndexEntry(minBytes).Key
-    maxKey := DeserializeIndexEntry(maxBytes).Key
-
-	if (key < minKey) || (key > maxKey) {
-        return Record{}, false, nil
+	if (key > maxKey) {
+        return 0, 0, false, false, nil
     }
 
 	// Summary block
 	indexPointer := footer.IndexOffset.Start
     for pointer < footer.SummaryOffset.End {
         entryBytes, read, err := SstableRead(pointer, sstable.Path, sstable.BlockManager)
-        if err != nil {
-            return Record{}, false, err
-        }
+        if err != nil { return 0, 0, false, false, err }
         pointer += read
 
-        entry := DeserializeIndexEntry(entryBytes)
+        entry, err := DeserializeIndexEntry(entryBytes)
+        if err != nil { return 0, 0, false, false, err }
         if entry.Key > key {
             break
         }
         indexPointer = entry.Offset // offset INTO THE INDEX section
-        if entry.Key == key {
-            break
-        }
     }
 
 	// Index block
 	var dataOffset uint64
-    found := false
-    for i := uint64(0); i < SummarySparcity && indexPointer < footer.IndexOffset.End; i++ {
+    var indexOffset uint64
+    var foundExact bool
+    var foundLargerEqual bool
+    for indexPointer < footer.IndexOffset.End {
         entryBytes, read, err := SstableRead(indexPointer, sstable.Path, sstable.BlockManager)
-        if err != nil {
-            return Record{}, false, err
-        }
-        indexPointer += read
+        if err != nil { return 0, 0, false, false, err }
+        indexOffset = indexPointer
 
-        entry := DeserializeIndexEntry(entryBytes)
-        if entry.Key == key {
+        entry, err := DeserializeIndexEntry(entryBytes)
+        if err != nil { return 0, 0, false, false, err }
+        x := string(entry.Key)
+
+        if x < key {
+            indexPointer += read
+            continue
+        }
+
+        if (x == key){
             dataOffset = entry.Offset
-            found = true
+            indexOffset = indexPointer
+            foundExact = true
+            foundLargerEqual = true
             break
         }
-        if entry.Key > key {
-            break
-        }
-    }
-    if !found {
-        return Record{}, false, nil
+
+        dataOffset = 0
+        indexOffset = 0
+        foundExact = false
+        foundLargerEqual = false
+        break
     }
 
-	// Data block
+    return dataOffset, indexOffset, foundExact, foundLargerEqual, nil
+}
+
+func (sstable SSTableManager) Get(key string) (record.Record, bool, error) {
+	dataOffset, _, found, __, err := sstable.Seek(key)
+
+    if err != nil {
+        return record.Record{}, false, err
+    }
+
+    if !found {
+        return record.Record{}, false, nil
+    }
+
+    // Data block
 	valueBytes, _, err := SstableRead(dataOffset, sstable.Path, sstable.BlockManager)
     if err != nil {
         return Record{}, false, err
@@ -117,15 +143,11 @@ func (sstable SSTable) Get(key string) (Record, bool, error) {
         Tombstone: ve.Tombstone,
         Timestamp: ve.Timestamp,
     }, true, nil
-
 }
 
-func (sstable SSTable) CheckBloomFilter(key string) (bool, error) {
-	footerBlock := FileOffset / BlockSize
-	footer, read, err := DeserializeFooter(SstableRead(footerBlock, sstable.Path, sstable.BlockManager))
-	if err != nil{
-		return false, err
-	}
+func (sstable SSTableManager) CheckBloomFilter(key string) (bool, error) {
+	footer, err := sstable.readFooter()
+	if err != nil{ return false, err }
 
     bf := probabilistic.DeserializeBloomFilter(SstableRead(footer.FilterOffset.Start, sstable.Path, sstable.BlockManager))
 
@@ -136,19 +158,15 @@ func (sstable SSTable) CheckBloomFilter(key string) (bool, error) {
     return true, nil
 }
 
-func (sstable SSTable) ValidateMerkleTree(key string) (int, error) {
-    footerBlock := FileOffset / BlockSize
-	footer, read, err := DeserializeFooter(SstableRead(footerBlock, sstable.Path, sstable.BlockManager))
-	if err != nil{
-		return Record{}, false, err
-	}
+func (sstable SSTableManager) ValidateMerkleTree(key string) (int, error) {
+    footer, err := sstable.readFooter()
+	if err != nil{ return record.Record{}, false, err }
 
     hashes := []Hash
     start := footer.summaryOffset.Start
     end := footer.metadataOffset.Start
 
     for start != end{
-        ([]byte, uint64, error)
         currentBlock, bytesRead, err := SstableRead(start, sstable.Path, sstable.BlockManager)
         if err != nil{
             return nil, err
