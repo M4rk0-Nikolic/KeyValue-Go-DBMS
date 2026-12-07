@@ -1,6 +1,6 @@
 package wal
 
-import "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/bm"
+import "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
 
 const (
 	TimestampSize = 8

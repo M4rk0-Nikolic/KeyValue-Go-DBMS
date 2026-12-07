@@ -1,7 +1,7 @@
 package lsm
 
 import (
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/record"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
 )
 
 type LSMTree interface {

@@ -4,7 +4,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/config"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
 )
 
 var ConsoleOrServer uint64 = config.Global

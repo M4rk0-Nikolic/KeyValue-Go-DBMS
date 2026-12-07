@@ -7,7 +7,7 @@ import (
 	"container/list"
 	"runtime"
 	"syscall"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/config"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
 )
 
 type BlockID struct {

@@ -1,6 +1,6 @@
 package memtable
 
-import "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/record"
+import "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
 
 type Memtable interface {
     Put(entry Record) error

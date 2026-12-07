@@ -3,9 +3,9 @@ package fragment
 import (
 	"hash/crc32"
 	"errors"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/config"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/bm"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/sstable"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/sstable"
 	"crypto/sha256"
 )
 

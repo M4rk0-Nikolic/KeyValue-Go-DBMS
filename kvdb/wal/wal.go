@@ -8,8 +8,8 @@ import (
 	"os"
 	"hash/crc32"
 	"strconv"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/bm"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/config"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
 )
 
 type WAL interface {

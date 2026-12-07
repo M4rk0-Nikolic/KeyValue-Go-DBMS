@@ -1,6 +1,6 @@
 # Key Value DataBase Managment System written in Golang
 Written for linux and other POSIX or POSIX-compliant operating systems. Optimized for large amounts of write operations therefore poorer for read heavy applications.
-All Docker configuration files (`Dockerfile`, `docker-compose.yml`, `.dockerignore`) can be found in the root directory. `configuration.yml` allows for changes to the behaviour of the system.
+All Docker configuration files (`Dockerfile`, `docker-compose.yml`) can be found in the root directory. `config.yml` allows for changes to the behaviour of the system.
 
 # Usage and configuration
 In `console` mode the engine reads commands from standard input:

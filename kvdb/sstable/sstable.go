@@ -1,11 +1,11 @@
 package sstable
 
 import (
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/record"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/lsm"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/bm"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/config"
-    "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/probabilistic"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/lsm"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
+    "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/probabilistic"
 	"errors"
     "crypto/sha256"
     "strings"
