@@ -2,11 +2,40 @@ package sstable
 
 import "encoding/binary"
 
+type EntryKind uint8
+
+const (
+    KindValue EntryKind = 0 // Normal entry
+    KindTombstone EntryKind = 1 
+    KindBlobRef EntryKind = 2  // Blob
+    KindStructBase EntryKind = 3 // probabilistic structure's full state
+    KindStructOp EntryKind = 4  // probabilistic operand to merge
+)
+
+type BlobIndex struct {
+    FileNumber  uint64
+    Offset      uint64
+    Size        uint64
+    Compression uint8
+}
+
 type ValueEntry struct {
+    Kind EntryKind
 	Timestamp uint64
 	Tombstone bool
+    ExpiresAt uint64    // TTL, 0 = never
     ValueLength uint64
 	Value []byte
+}
+
+func (b BlobIndex) Serialize() []byte {
+    buf := binary.AppendUvarint(nil, b.FileNumber)
+
+    buf = binary.AppendUvarint(buf, b.Offset)
+
+    buf = binary.AppendUvarint(buf, b.Size)
+    
+    return append(buf, b.Compression)
 }
 
 func (value ValueEntry)Serialize() []byte {

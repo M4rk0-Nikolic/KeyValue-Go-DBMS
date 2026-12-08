@@ -72,7 +72,7 @@ In `server` mode the engine speaks over a localhost port
 | Operation | Parameters | Returns | Description |
 |---|---|---|---|
 | `PUT` | `key`, `value`, `[ttl]`, `[ks]` | none | Stores a value under a key. If the key already exists, the new value replaces the old one. With `ttl`, the record is treated as deleted once the time has passed. |
-| `GET` | `key`, `[ks]` | `value` | Returns the value stored under a key, or reports that it was not found. |
+| `GET` | `key`, `[ks]` | Returns the value stored under a key, or reports that it was not found. |
 | `DELETE` | `key`, `[ks]` | none | Logically deletes a key by writing a tombstone. |
 
 ```

@@ -83,40 +83,24 @@ func (sstable SSTableManager) Seek(key string) (uint64, uint64, bool, bool, erro
     }
 
 	// Index block
-	var dataOffset uint64
     var indexOffset uint64
-    var foundExact bool
-    var foundLargerEqual bool
     for indexPointer < footer.IndexOffset.End {
+        entryStart := indexPointer // where this index entry begins
+        
         entryBytes, read, err := SstableRead(indexPointer, sstable.Path, sstable.BlockManager)
         if err != nil { return 0, 0, false, false, err }
-        indexOffset = indexPointer
+        indexPointer += read
 
         entry, err := DeserializeIndexEntry(entryBytes)
         if err != nil { return 0, 0, false, false, err }
         x := string(entry.Key)
 
         if x < key {
-            indexPointer += read
             continue
         }
 
-        if (x == key){
-            dataOffset = entry.Offset
-            indexOffset = indexPointer
-            foundExact = true
-            foundLargerEqual = true
-            break
-        }
-
-        dataOffset = 0
-        indexOffset = 0
-        foundExact = false
-        foundLargerEqual = false
-        break
+        return entry.Offset, entryStart, x == key, true, nil
     }
-
-    return dataOffset, indexOffset, foundExact, foundLargerEqual, nil
 }
 
 func (sstable SSTableManager) Get(key string) (record.Record, bool, error) {
@@ -163,8 +147,8 @@ func (sstable SSTableManager) ValidateMerkleTree(key string) (int, error) {
 	if err != nil{ return record.Record{}, false, err }
 
     hashes := []Hash
-    start := footer.summaryOffset.Start
-    end := footer.metadataOffset.Start
+    start := footer.DataOffset.Start
+    end := footer.DataOffset.End
 
     for start != end{
         currentBlock, bytesRead, err := SstableRead(start, sstable.Path, sstable.BlockManager)
