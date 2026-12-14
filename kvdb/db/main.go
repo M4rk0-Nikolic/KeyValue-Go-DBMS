@@ -1,8 +1,6 @@
 package main
 
-import (
-	"fmt"
-)
+import "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
 
 func main() {
 	manager := bm.NewBlockManager()
@@ -10,7 +8,7 @@ func main() {
 
 	db := db.DB{
 		BlockManager: manager,
-		WAL: wal,
+		WAL:          wal,
 	}
 
 }

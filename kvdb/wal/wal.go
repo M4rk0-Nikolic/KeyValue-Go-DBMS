@@ -90,7 +90,7 @@ func (segwal SegWAL)Recover(memtable *memtable.Memtable){
 	for _, entry := range entries{
 		if !entry.IsDir(){
 			if (strings.HasPrefix(entry.Name(), "wal_")) &&  (strings.HasSufix(entry.Name(), ".log")){
-				walLogs = append(walLogs, WALSegment{ SequenceNumber: uint16(_) Path: entry.Name() })
+				walLogs = append(walLogs, WALSegment{ SequenceNumber: uint16(_), Path: entry.Name() })
 			}
 		}
 	}
@@ -169,7 +169,7 @@ func (segwal SegWAL)Recover(memtable *memtable.Memtable){
 
 func (segwal *SegWAL) SwapSegment() {
 	oldNum := segwal.HotSegment.SequenceNumber
-	newSeg := WALSegment{ SequenceNumber: uint16(oldNum + 1) Path: GetSegPath(oldNum + 1) }
+	newSeg := WALSegment{ SequenceNumber: uint16(oldNum + 1), Path: GetSegPath(oldNum + 1) }
 	segwal.Segments = append(segwal.Segments, segwal.HotSegment)
 	segwal.HotSegment = newSeg
 	segwal.SegmentBytes = 0
@@ -193,7 +193,7 @@ func (segwal *SegWAL) Append(records []record.Record) error{
 		Timestamp: time.Now().Unix(),
 		NumberOfOperations: uint8(len(records)),
 		Operations: []Operation{},
-		TC: 0xDEADBEEFFEEDFACE
+		TC: 0xDEADBEEFFEEDFACE,
 		}
 	for _, record := range records {
 	walentry.Operations = append(walentry.Operations, Operation{
@@ -241,11 +241,11 @@ func (segwal *SegWAL) Append(records []record.Record) error{
 
 		payload := data[:n]
 
-		copy(block[BlockSize-remaining:], Fragment{ 
-			Type: typ,
+		copy(block[BlockSize-remaining:], Fragment{
+			Type:    typ,
 			Payload: payload,
-			Hash := crc32.ChecksumIEEE(payload),
-			Size := len(payload),
+			Hash:    crc32.ChecksumIEEE(payload),
+			Size:    len(payload),
 		}.SerializeFragment())
 
 		BlockManager.WriteBlock(segwal.HotSegment.Path, blockIndex, block)

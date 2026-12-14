@@ -1,22 +1,21 @@
 package bm
 
 import (
-	"os"
-	"errors"
-	"time"
 	"container/list"
-	"runtime"
-	"syscall"
+	"errors"
+	"log"
+	"os"
+
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
 )
 
 type BlockID struct {
-	Path string
+	Path     string
 	Position uint64
 }
 
 type Block struct {
-	ID BlockID
+	ID   BlockID
 	Data []byte
 }
 
@@ -26,23 +25,23 @@ var BlockCacheSizeKB uint64 = config.Global.BlockManager.BlockCacheSize
 // Map for O(1) point search (Blocks)
 // Doubly Linked List for O(1) insertions (LRUEvictionOrder)
 type BlockManager struct {
-	Blocks map[BlockID]*list.Element
+	Blocks           map[BlockID]*list.Element
 	LRUEvictionOrder list.List
 }
 
 func NewBlockManager() *BlockManager {
-    return &BlockManager{
-        Blocks: make(map[BlockID]*list.Element),
-    }
+	return &BlockManager{
+		Blocks: make(map[BlockID]*list.Element),
+	}
 }
 
 func (bm *BlockManager) Add(block Block) {
 	id := block.ID
-	
+
 	// Not in cache
 	if element, present := bm.Blocks[id]; !present {
 		// Full Block cache
-		if bm.LRUEvictionOrder.Len() == int(BlockCacheSizeKB * 1024 / BlockSize){ // Assumes that BlockSize is a multiple of BlockCacheSizeKB * 1024
+		if bm.LRUEvictionOrder.Len() == int(BlockCacheSizeKB*1024/BlockSize) { // Assumes that BlockSize is a multiple of BlockCacheSizeKB * 1024
 			last := bm.LRUEvictionOrder.Back()
 			old := last.Value.(Block)
 			delete(bm.Blocks, old.ID)
@@ -57,49 +56,48 @@ func (bm *BlockManager) Add(block Block) {
 
 }
 
-func (bm *BlockManager)IsCached(blockid BlockID) bool{
+func (bm *BlockManager) IsCached(blockid BlockID) bool {
 	if _, isCached := bm.Blocks[block.ID]; isCached {
 		return true
-	return false
+		return false
 	}
 }
 
-func (bm *BlockManager) ReadBlock(path string, blockNumber uint64) ([]byte, error){
+func (bm *BlockManager) ReadBlock(path string, blockNumber uint64) ([]byte, error) {
 	blockid := BlockID{path, blockNumber}
-	if present := bm.IsCached(blockid); present{
+	if present := bm.IsCached(blockid); present {
 		element := bm.Blocks[blockid]
 		block := element.Value.(Block) // type assertion? Need to convert to Block here in order to access Data field, elements of the array are otherwise type any
-		
-		bm.Add(Block { ID: blockid, Data: block.Data })
+
+		bm.Add(Block{ID: blockid, Data: block.Data})
 		return block.Data, nil
 	}
 
 	file, error := os.OpenFile(path, os.O_RDONLY, 0644) //0644 RW for owner (us), R only for other apps
-	
+
 	if error != nil {
 		log.Println("Failed to open file in order to read block.")
 		return []byte{}, errors.New("Failed to open file.")
 	}
 	defer file.Close()
 
-	offset := int64(BlockSize*blockNumber)
+	offset := int64(BlockSize * blockNumber)
 	block := make([]byte, int64(BlockSize))
 
 	_, err := file.ReadAt(block, offset)
 	if err != nil {
 		log.Println("Failed to read block.")
-        return []byte{}, errors.New("Failed to read file.")
-    }
+		return []byte{}, errors.New("Failed to read file.")
+	}
 
-	bm.Add(Block { ID: blockid, Data: block })
+	bm.Add(Block{ID: blockid, Data: block})
 
 	return block, nil
 }
 
-
 // In order to create file call WriteBlock(path string, 0, data []byte)
-func (bm *BlockManager) WriteBlock(path string, blockNumber uint64, data []byte) error{
-	file, erorr := os.OpenFile(path, os.O_CREATE | os.O_WRONLY, 0644)
+func (bm *BlockManager) WriteBlock(path string, blockNumber uint64, data []byte) error {
+	file, erorr := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0644)
 
 	blockid := BlockID{path, blockNumber}
 
@@ -110,7 +108,7 @@ func (bm *BlockManager) WriteBlock(path string, blockNumber uint64, data []byte)
 
 	defer file.Close()
 
-	offset := int64(BlockSize*blockNumber)
+	offset := int64(BlockSize * blockNumber)
 	if len(data) != BlockSize {
 		return errors.New("Data passed was less than or more than the configured block size.")
 	}
@@ -119,11 +117,11 @@ func (bm *BlockManager) WriteBlock(path string, blockNumber uint64, data []byte)
 
 	if err != nil {
 		log.Println("Failed to write block.")
-        return errors.New("Failed to write file.")
-    }
+		return errors.New("Failed to write file.")
+	}
 
 	if _, present := bm.Blocks[blockid]; present {
-		bm.Add(Block{ ID: blockid, Data: data }) // If in cache update, but do not insert if not in cache
+		bm.Add(Block{ID: blockid, Data: data}) // If in cache update, but do not insert if not in cache
 	}
 
 	return nil

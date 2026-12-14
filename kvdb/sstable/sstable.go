@@ -15,15 +15,15 @@ var BlockSize uint64 = config.Global.BlockManager.BlockSizeInKB * 1024
 var SummarySparcity uint64 = config.Global.SStable.SummarySparcity
 
 type SSTable interface{
-    Seek(key string) uint64, uint64, bool, bool, error
-	Get(key string) Record, bool, error
+    Seek(key string) (uint64, uint64, bool, bool, error)
+	Get(key string) (record.Record, bool, error)
 
 	NewIterator() (*sstableIterator, error)
     NewPrefixIterator(prefix string) (*sstableIterator, error)
     NewRangeIterator(min, max string) (*sstableIterator, error)
 
 	CheckBloomFilter() bool
-	ValidateMerkleTree() uint64, error
+	ValidateMerkleTree() (uint64, error)
 }
 
 type SSTableManager struct{
