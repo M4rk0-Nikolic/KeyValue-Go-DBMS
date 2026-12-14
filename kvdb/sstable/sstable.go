@@ -15,15 +15,15 @@ var BlockSize uint64 = config.Global.BlockManager.BlockSizeInKB * 1024
 var SummarySparcity uint64 = config.Global.SStable.SummarySparcity
 
 type SSTable interface{
-    Seek(key string) uint64, uint64, bool, bool, error
-	Get(key string) Record, bool, error
+    Seek(key string) (uint64, uint64, bool, bool, error)
+	Get(key string) (record.Record, bool, error)
 
 	NewIterator() (*sstableIterator, error)
     NewPrefixIterator(prefix string) (*sstableIterator, error)
     NewRangeIterator(min, max string) (*sstableIterator, error)
 
 	CheckBloomFilter() bool
-	ValidateMerkleTree() uint64, error
+	ValidateMerkleTree() (uint64, error)
 }
 
 type SSTableManager struct{
@@ -31,14 +31,6 @@ type SSTableManager struct{
 	BlockManager *bm.BlockManager
 	FileOffset uint64
 	Footer Footer
-}
-
-func (sstable SSTableManager) readFooter() (Footer, error) {
-    b, _, err := SstableRead(s.FileOffset, s.Path, s.BlockManager)
-    if err != nil {
-        return Footer{}, err
-    }
-    return DeserializeFooter(b)
 }
 
 // Note that the returned values here may not correspond to the same data entry and index entry
@@ -51,13 +43,13 @@ func (sstable SSTableManager) Seek(key string) (uint64, uint64, bool, bool, erro
 
 	// First two records in sparse index are the first and last keys then from there we have every xth key
 	// Summary smallest and largest 
-	b, read, err := SstableRead(pointer, s.Path, s.BlockManager)
+	b, read, err := fragment.SstableRead(pointer, s.Path, s.BlockManager)
     if err != nil { return 0, 0, false, false, err }
     pointer += read
     minKey, err := DeserializeIndexEntry(b)
     if err != nil { return 0, 0, false, false, err }
 
-    b, read, err = SstableRead(pointer, s.Path, s.BlockManager)
+    b, read, err = fragment.SstableRead(pointer, s.Path, s.BlockManager)
     if err != nil { return 0, 0, false, false, err }
     pointer += read
     maxKey, err := DeserializeIndexEntry(b)
@@ -70,7 +62,7 @@ func (sstable SSTableManager) Seek(key string) (uint64, uint64, bool, bool, erro
 	// Summary block
 	indexPointer := footer.IndexOffset.Start
     for pointer < footer.SummaryOffset.End {
-        entryBytes, read, err := SstableRead(pointer, sstable.Path, sstable.BlockManager)
+        entryBytes, read, err := fragment.SstableRead(pointer, sstable.Path, sstable.BlockManager)
         if err != nil { return 0, 0, false, false, err }
         pointer += read
 
@@ -87,7 +79,7 @@ func (sstable SSTableManager) Seek(key string) (uint64, uint64, bool, bool, erro
     for indexPointer < footer.IndexOffset.End {
         entryStart := indexPointer // where this index entry begins
         
-        entryBytes, read, err := SstableRead(indexPointer, sstable.Path, sstable.BlockManager)
+        entryBytes, read, err := fragment.SstableRead(indexPointer, sstable.Path, sstable.BlockManager)
         if err != nil { return 0, 0, false, false, err }
         indexPointer += read
 
@@ -115,7 +107,7 @@ func (sstable SSTableManager) Get(key string) (record.Record, bool, error) {
     }
 
     // Data block
-	valueBytes, _, err := SstableRead(dataOffset, sstable.Path, sstable.BlockManager)
+	valueBytes, _, err := fragment.SstableRead(dataOffset, sstable.Path, sstable.BlockManager)
     if err != nil {
         return Record{}, false, err
     }
@@ -133,7 +125,7 @@ func (sstable SSTableManager) CheckBloomFilter(key string) (bool, error) {
 	footer, err := sstable.readFooter()
 	if err != nil{ return false, err }
 
-    bf := probabilistic.DeserializeBloomFilter(SstableRead(footer.FilterOffset.Start, sstable.Path, sstable.BlockManager))
+    bf := probabilistic.DeserializeBloomFilter(fragment.SstableRead(footer.FilterOffset.Start, sstable.Path, sstable.BlockManager))
 
     if isPresent := bf.Query([]byte(key)); !isPresent {
         return false, nil
@@ -151,7 +143,7 @@ func (sstable SSTableManager) ValidateMerkleTree(key string) (int, error) {
     end := footer.DataOffset.End
 
     for start != end{
-        currentBlock, bytesRead, err := SstableRead(start, sstable.Path, sstable.BlockManager)
+        currentBlock, bytesRead, err := fragment.SstableRead(start, sstable.Path, sstable.BlockManager)
         if err != nil{
             return nil, err
         }
@@ -160,7 +152,7 @@ func (sstable SSTableManager) ValidateMerkleTree(key string) (int, error) {
         start += bytesRead
     }
 
-    merkleBytes, bytesRead, err := SstableRead(start, sstable.Path, sstable.BlockManager)
+    merkleBytes, bytesRead, err := fragment.SstableRead(start, sstable.Path, sstable.BlockManager)
     treeRead, err := DeserializeMerkleTree(merkleBytes)
 
     if err != nil{
@@ -168,7 +160,7 @@ func (sstable SSTableManager) ValidateMerkleTree(key string) (int, error) {
     }
 
     treeTrusted := MerkleTree{
-        Hashes: MerkleBuildTree(hashes)
+        Hashes: MerkleBuildTree(hashes),
     }
 
     return CheckMerkleDifferences(&treeTrusted, &treeRead)

@@ -5,6 +5,10 @@ import (
 	"fmt"
 	"log"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/wal"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/lsm"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/blob"
 )
 
 var ConsoleOrServer uint64 = config.Global
@@ -19,9 +23,18 @@ var ConsoleOrServer uint64 = config.Global
 //		MANIFEST
 //	otherkeyspace/
 
+type DBManager struct {
+    root string
+    dbs  map[string]*DB
+}
+
 type DB struct {
-	BlockManager *bm.BlockManager
-	WAL *wal.SegWAL
+	Keyspace     string
+    BlockManager *bm.BlockManager
+    WAL          *wal.SegWAL
+    Memtable     *memtable.Memtable
+    LSM          *lsm.LSMTree
+    Blobs        *blob.BLOBManager
 }
 
 //

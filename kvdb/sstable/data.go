@@ -1,6 +1,9 @@
 package sstable
 
-import "encoding/binary"
+import(
+    "encoding/binary"
+    "errors"
+)
 
 type EntryKind uint8
 
@@ -12,13 +15,6 @@ const (
     KindStructOp EntryKind = 4  // probabilistic operand to merge
 )
 
-type BlobIndex struct {
-    FileNumber  uint64
-    Offset      uint64
-    Size        uint64
-    Compression uint8
-}
-
 type ValueEntry struct {
     Kind EntryKind
 	Timestamp uint64
@@ -28,14 +24,13 @@ type ValueEntry struct {
 	Value []byte
 }
 
-func (b BlobIndex) Serialize() []byte {
-    buf := binary.AppendUvarint(nil, b.FileNumber)
-
-    buf = binary.AppendUvarint(buf, b.Offset)
-
-    buf = binary.AppendUvarint(buf, b.Size)
-    
-    return append(buf, b.Compression)
+type StructMetaEntry struct {
+    ID        string
+    Keyspace  string
+    Type      uint8 // BloomFilter, CountMinSketch, HyperLogLog, SimHash
+    Params    []byte
+    HashSeeds [][]byte
+    CreatedAt uint64
 }
 
 func (value ValueEntry)Serialize() []byte {
@@ -55,6 +50,7 @@ func (value ValueEntry)Serialize() []byte {
 
 func DeserializeValueEntry(data []byte) (ValueEntry, error) {
     var value ValueEntry
+    var err error
 
     value.Timestamp, err = ReadUvarint(&data)
     if err != nil { return value, err }
@@ -69,11 +65,11 @@ func DeserializeValueEntry(data []byte) (ValueEntry, error) {
     value.ValueLength, err = ReadUvarint(&data)
     if err != nil { return value, err }
 
-    if value.valueLength > uint64(len(data)) {
+    if value.ValueLength > uint64(len(data)) {
         return value, errors.New("Incomplete value")
     }
 
-    value.Value = make([]byte, value.valueLength)
+    value.Value = make([]byte, value.ValueLength)
     copy(value.Value, data[:])
 
     return value, nil

@@ -1,8 +1,8 @@
 package probabilistic
 
-func ChangeNthBitTo(array *[]uint64, n uint, flag uint) { // flag  0 to set to 0, 1 to set to 1, 2 to flip
-	len := array.Len()
-	block64offset = ((len + 63) >> 6) - 1
+func ChangeNthBitTo(array *[]uint64, n uint32, flag uint) { // flag  0 to set to 0, 1 to set to 1, 2 to flip
+	len := len(*array)
+	block64offset := ((len + 63) >> 6) - 1
 
 	mask := uint64(1 << (n % 64))
 
@@ -18,17 +18,19 @@ func ChangeNthBitTo(array *[]uint64, n uint, flag uint) { // flag  0 to set to 0
 	}
 }
 
-func IsNthBitOne(array *[]uint64, n uint) bool{
-	len := array.Len()
-	block64offset = ((len + 63) >> 6) - 1
+func IsNthBitOne(array *[]uint64, n uint32) bool{
+	len := len(*array)
+	block64offset := ((len + 63) >> 6) - 1
 
 	mask := uint64(1 << (n % 64))
 
 	if (((*array)[block64offset] & mask) != 0 ){
-		return True
+		return true
 	}
+	return false
 }
 
-func NumberOfTrailingZeros(){
+func NumberOfTrailingZeros() bool{
+	return false
 	// for hyper log log
 }

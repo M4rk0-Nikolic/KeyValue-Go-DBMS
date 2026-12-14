@@ -1,5 +1,10 @@
 package sstable
 
+import (
+    "encoding/binary"
+    "errors"
+)
+
 type Section struct {
     Start uint64
     End uint64
@@ -10,11 +15,14 @@ type Footer struct {
     SummaryOffset    Section
     IndexOffset      Section
     HashIndexOffset  Section
-    MetadataOffset   Section
+    MerkleOffset     Section
     FilterOffset     Section
+    StructMeta       Section
+    BlobFileID       uint64
+    BlobFileSize     uint64
 }
 
-func (footer Footer)Serialize struct {
+func (footer Footer)Serialize() []byte {
     buffer := []byte{}
 
     buffer = binary.AppendUvarint(buffer, footer.DataOffset.Start)
@@ -29,8 +37,8 @@ func (footer Footer)Serialize struct {
     buffer = binary.AppendUvarint(buffer, footer.HashIndexOffset.Start)
     buffer = binary.AppendUvarint(buffer, footer.HashIndexOffset.End)
 
-    buffer = binary.AppendUvarint(buffer, footer.MetadataOffset.Start)
-    buffer = binary.AppendUvarint(buffer, footer.MetadataOffset.End)
+    buffer = binary.AppendUvarint(buffer, footer.MerkleOffset.Start)
+    buffer = binary.AppendUvarint(buffer, footer.MerkleOffset.End)
 
     buffer = binary.AppendUvarint(buffer, footer.FilterOffset.Start)
     buffer = binary.AppendUvarint(buffer, footer.FilterOffset.End)
@@ -79,9 +87,9 @@ func DeserializeFooter(data []byte) (Footer, error) {
     value.HashIndexOffset.End, err = ReadUvarint(&data)
     if err != nil { return value, err }
 
-    value.MetadataOffset.Start, err = ReadUvarint(&data)
+    value.MerkleOffset.Start, err = ReadUvarint(&data)
     if err != nil { return value, err }
-    value.MetadataOffset.End, err = ReadUvarint(&data)
+    value.MerkleOffset.End, err = ReadUvarint(&data)
     if err != nil { return value, err }
 
     if len(data) != 0 {
@@ -89,4 +97,12 @@ func DeserializeFooter(data []byte) (Footer, error) {
     }
 
     return value, nil
+}
+
+func (sstable SSTableManager) readFooter() (Footer, error) {
+    b, _, err := fragment.SstableRead(sstable.FileOffset, sstable.Path, sstable.BlockManager)
+    if err != nil {
+        return Footer{}, err
+    }
+    return DeserializeFooter(b)
 }

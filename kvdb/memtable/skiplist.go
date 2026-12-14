@@ -17,6 +17,7 @@ type Node struct {
 
 type SkipList struct {
 	Head *Node
+	Height int
 }
 
 func CreateSkipList() *SkipList{
@@ -25,7 +26,8 @@ func CreateSkipList() *SkipList{
 			RightNode: nil,
 			Key: "", // Key "" signifies -inf while RightNode: nil signifies +inf, so here it is the head and the tail
 			Value: nil,
-		}
+		},
+		Height: 1,
 	}
 }
 
@@ -60,31 +62,31 @@ func (skiplist *SkipList)Append(Key string, Value []byte) bool{
 		}
 	}
 
-	node, wasfound := skiplist.Search(Key)
+	//node, wasfound := skiplist.Search(Key)
 
-	if wasfound {
-		return false
-	}
+	//if wasfound {
+	//	return false
+	//}
 
-	left_neighbours := make([]*Node, len(skiplist.Head.RightNode))
-	current_node := skiplist.Head
-	for level := len(skiplist.Head.RightNode) - 1; level >= 0; level-- {
-		for current_node.RightNode[level] != nil && current_node.RightNode[level].Key < Key {
-			current_node = current_node.RightNode[level]
-		}
-		update[level] = current_node
-	}
+	//left_neighbours := make([]*Node, len(skiplist.Head.RightNode))
+	//current_node := skiplist.Head
+	//for level := len(skiplist.Head.RightNode) - 1; level >= 0; level-- {
+	//	for current_node.RightNode[level] != nil && current_node.RightNode[level].Key < Key {
+	//		current_node = current_node.RightNode[level]
+	//	}
+	//	update[level] = current_node
+	//}
 
-	newnode := Node{
-		RightNode: make([]*Node, levels)
-		Key: Key,
-		Value: Value,
-	}
+	//newnode := Node{
+	//	RightNode: make([]*Node, levels),
+	//	Key: Key,
+	//	Value: Value,
+	//}
 
-	for i := 0; i < levels; i++ {
-		newnode.RightNode[i] = update[i].RightNode[i]
-		update[i].RightNode[i] = newnode
-	}
+	//for i := 0; i < levels; i++ {
+	//	newnode.RightNode[i] = update[i].RightNode[i]
+	//	update[i].RightNode[i] = newnode
+	//}
 
 	return true
 }
