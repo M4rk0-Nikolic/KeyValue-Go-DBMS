@@ -1,12 +1,9 @@
 package fragment
 
 import (
-	"encoding/binary"
-	"errors"
+    "encoding/binary"
+    "errors"
 )
-
-func (fragment Fragment) SerializeFragment() []byte {
-	result := make([]byte, fragment.Size+SizeSize+CrcSize+TypeSize)
 
 	binary.LittleEndian.PutUint32(result, fragment.CRC)
 	binary.LittleEndian.PutUint16(result[CrcSize:], fragment.Size)
@@ -28,8 +25,8 @@ func DeserializeFragment(data []byte) (Fragment, int, error) {
 		return fragment, 0, errors.New("Incomplete fragment header")
 	}
 
-	fragment.Hash = binary.LittleEndian.Uint32(data[offset:])
-	offset += CrcSize
+    fragment.CRC = binary.LittleEndian.Uint32(data[offset:])
+    offset += CrcSize
 
 	fragment.Size = binary.LittleEndian.Uint16(data[offset:])
 	offset += SizeSize

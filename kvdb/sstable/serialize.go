@@ -1,15 +1,15 @@
 package sstable
 
 import (
-    "encoding/binary"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/lsm"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/probabilistic"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/fragment"
 	"strconv"
+	"fmt"
 )
 
-func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.BlockManager) SSTable {
+func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.BlockManager) SSTableManager {
 	var IndexOffsets []uint64
 	var BlockHashes []Hash
 	var fileOffset uint64 = 0
@@ -35,13 +35,16 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 
 		IndexOffsets = append(IndexOffsets, fileOffset)
 		
-		bytesWritten, hashes, err := SstableWrite(valueEntry, fileOffset, fileName, blockManager, true)
+		bytesWritten, hashes, err := fragment.SstableWrite(valueEntry, fileOffset, fileName, blockManager, true)
 		if err != nil{
-			return err
+			fmt.Println(err)
+			return SSTableManager{}
 		}
 
 		fileOffset += bytesWritten
-		BlockHashes = append(BlockHashes, hashes)
+		for _, hash := range hashes {
+			BlockHashes = append(BlockHashes, Hash(hash))
+		}
 		recordCount++
 	}
 	dataOffset.End = fileOffset
@@ -56,36 +59,43 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 			Key: []byte(i.Key),
 		}.Serialize()
 		
-		bytesWritten, hashes, err := SstableWrite(indexEntry, fileOffset, fileName, blockManager, true)
+		bytesWritten, hashes, err := fragment.SstableWrite(indexEntry, fileOffset, fileName, blockManager, true)
 		if err != nil{
-			return err
+			fmt.Println(err)
+			return SSTableManager{}
 		}
 
 		fileOffset += bytesWritten
-		BlockHashes = append(BlockHashes, hashes)
+		for _, hash := range hashes {
+			BlockHashes = append(BlockHashes, Hash(hash))
+		}
 		n++
 	}
 	indexOffset.Start = fileOffset
 
 	// Then Sparse Index (Summary)
 	summaryOffset.Start = fileOffset
-	n := 0
+	n = 0
+	var indexEntry []byte
 	for i, hasNext := iterator.Next(); hasNext == true; {
-		if n % SummarySparcity == 0 {
-			indexEntry := IndexEntry {
+		if uint64(n) % SummarySparcity == 0 {
+			indexEntry = IndexEntry {
 				Offset: IndexOffsets[n],
 				KeyLength: uint64(len(i.Key)),
 				Key: []byte(i.Key),
 			}.Serialize()
 		}
 		
-		bytesWritten, hashes, err := SstableWrite(indexEntry, fileOffset, fileName, blockManager, true)
+		bytesWritten, hashes, err := fragment.SstableWrite(indexEntry, fileOffset, fileName, blockManager, true)
 		if err != nil{
-			return err
+			fmt.Println(err)
+			return SSTableManager{}
 		}
 
 		fileOffset += bytesWritten
-		BlockHashes = append(BlockHashes, hashes)
+		for _, hash := range hashes {
+			BlockHashes = append(BlockHashes, Hash(hash))
+		}
 		n++
 	}
 	summaryOffset.Start = fileOffset
@@ -96,9 +106,10 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 		Hashes: BuildTree(BlockHashes),
 	}.Serialize()
 	
-	bytesWritten, hashes, err := SstableWrite(merkle, fileOffset, fileName, blockManager, true)
+	bytesWritten, _, err := fragment.SstableWrite(merkle, fileOffset, fileName, blockManager, false)
 	if err != nil{
-		return err
+		fmt.Println(err)
+		return SSTableManager{}
 	}
 
 	fileOffset += bytesWritten
@@ -108,10 +119,17 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 	// Then Filter Block
 	filterOffset.Start = fileOffset
 	
-	filter := probabilistic.CreateBloomFilter(recordCount, float64(0.05)).Serialize()
-	bytesWritten, hashes, err := SstableWrite(filter, fileOffset, fileName, blockManager, true)
+	filter, err := probabilistic.CreateBloomFilter(uint(recordCount), 0.05)
 	if err != nil{
-		return err
+		fmt.Println(err)
+		return SSTableManager{}
+	}
+	filterBytes := filter.Serialize()
+	
+	bytesWritten, _, err = fragment.SstableWrite(filterBytes, fileOffset, fileName, blockManager, false)
+	if err != nil{
+		fmt.Println(err)
+		return SSTableManager{}
 	}
 
 	filterOffset.Start = fileOffset
@@ -126,12 +144,13 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 		MerkleOffset: MerkleOffset,
 	}
 
-	bytesWritten, hashes, err := SstableWrite(footer.Serialize(), fileOffset, fileName, blockManager, true)
+	bytesWritten, _, err = fragment.SstableWrite(footer.Serialize(), fileOffset, fileName, blockManager, false)
 	if err != nil{
-		return err
+		fmt.Println(err)
+		return SSTableManager{}
 	}
 
-	return SSTable{
+	return SSTableManager{
 		Path: fileName,
 		BlockManager: blockManager,
 		FileOffset: fileOffset,

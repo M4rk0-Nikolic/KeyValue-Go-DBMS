@@ -3,10 +3,10 @@ package fragment
 import (
 	"hash/crc32"
 	"errors"
+	"encoding/binary"
+	"crypto/sha256"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/sstable"
-	"crypto/sha256"
 )
 
 var BlockSize uint64 = config.Global.BlockManager.BlockSizeInKB * 1024
@@ -31,6 +31,7 @@ func ReadSingleFragment(data []byte) (Fragment, bool, error){
 			Payload: data[Total:Total+int(size)],
 		}, isFinished, nil
 	}
+	return Fragment{}, false, errors.New("Insufficient data for fragment header.")
 }
 
 func CreateFragmentedPayload(data []byte, remaining uint64) ([]byte, error) { 
@@ -39,14 +40,14 @@ func CreateFragmentedPayload(data []byte, remaining uint64) ([]byte, error) {
 	var first bool = true
 	
 	for len(data) > 0 {
-		if remaining < Total {
+		if remaining < uint64(Total) {
 			output = append(output, make([]byte, remaining)...)
 			remaining = BlockSize
 			continue
 		}
 
-		n := min(len(data), remaining - Total)
-		last := n == len(data)
+		n := min(uint64(len(data)), remaining - Total)
+		last := n == uint64(len(data))
 
 		var typ FragmentType
 		switch {
@@ -62,52 +63,54 @@ func CreateFragmentedPayload(data []byte, remaining uint64) ([]byte, error) {
 
 		payload := data[:n]
 
-		output = append(output[], Fragment{ 
+		output = append(output, Fragment{ 
 			Type: typ,
 			Payload: payload,
-			Hash := crc32.ChecksumIEEE(payload),
-			Size := len(payload),
-		}.SerializeFragment())
+			CRC: crc32.ChecksumIEEE(payload),
+			Size: uint16(len(payload)),
+		}.SerializeFragment()...)
 
 		data = data[n:]
 		first = false
 	}
+
+	return output, nil
 }
 
-func SstableWrite(payload []byte, fileOffset uint64, fileName string, blockManager *bm.BlockManager, getHashes bool) (uint64, []sstable.Hash, error){
-	data, err := CreateFragmentedPayload(payload)
-	var hashes []sstable.Hash = []sstable.Hash{}
-
-	if err != nil {
-		return 0, err
-	}
+func SstableWrite(payload []byte, fileOffset uint64, fileName string, blockManager *bm.BlockManager, getHashes bool) (uint64, [][32]byte, error){
+	var hashes [][32]byte
 
 	block := fileOffset / BlockSize
 	remaining := fileOffset % BlockSize
 
-	currentBlock := [BlockSize]byte{}
+	data, err := CreateFragmentedPayload(payload, remaining)	
+	if err != nil{
+		return 0, [][32]byte{}, err
+	}
+
+	currentBlock := make([]byte, BlockSize)
 	currentBlock, err2 := blockManager.ReadBlock(fileName, block)
 
 	if err2 != nil {
-		return 0, err2
+		return 0, [][32]byte{}, err2
 	}
 
 	for len(data) > 0 {
-		if remaining = 0 {
+		if remaining == 0 {
 			if getHashes{
-				hashes = append(hashes, sstable.Hash{sha256.Sum256(currentBlock)})
+				hashes = append(hashes, sha256.Sum256(currentBlock))
 			}
 
 			remaining = BlockSize
-			currentBlock = [BlockSize]byte{}
+			currentBlock = make([]byte, BlockSize)
 			continue
 		}
 
 		block = fileOffset / BlockSize
 
-		amountOfBytes = min(BlockSize, len(data))
+		amountOfBytes := min(BlockSize, uint64(len(data)))
 
-		currentBlock[(BlockSize - remaining):] = data[:amountOfBytes]
+		copy(currentBlock[BlockSize-remaining:], data[:amountOfBytes])
 
 		blockManager.WriteBlock(fileName, block, currentBlock)
 
@@ -116,7 +119,7 @@ func SstableWrite(payload []byte, fileOffset uint64, fileName string, blockManag
 		fileOffset += amountOfBytes
 	}
 
-	return len(data), hashes, nil
+	return uint64(len(data)), hashes, nil
 }
 
 func SstableRead(fileOffset uint64, fileName string, blockManager *bm.BlockManager) ([]byte, uint64, error){
@@ -124,15 +127,15 @@ func SstableRead(fileOffset uint64, fileName string, blockManager *bm.BlockManag
 	offset := fileOffset
 
 	for {
-		block := offset / BlockSize
+		blockNumber := offset / BlockSize
 		remaining := offset % BlockSize
 
-		block, err := blockManager.ReadBlock(fileName, blockIdx)
+		block, err := blockManager.ReadBlock(fileName, blockNumber)
 		if err != nil {
 			return nil, 0, err
 		}
 
-		fragment, isLast, err2 := ReadSingleFragment(block[posInBlock:])
+		fragment, isLast, err2 := ReadSingleFragment(block[remaining:])
 		if err2 != nil {
 			return nil, 0, err2
 		}

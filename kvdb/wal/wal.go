@@ -238,7 +238,7 @@ func (segwal *SegWAL) Append(records []record.Record) error {
 		copy(block[BlockSize-remaining:], Fragment{
 			Type:    typ,
 			Payload: payload,
-			Hash:    crc32.ChecksumIEEE(payload),
+			CRC:     crc32.ChecksumIEEE(payload),
 			Size:    uint16(len(payload)),
 		}.SerializeFragment())
 
