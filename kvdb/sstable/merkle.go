@@ -2,6 +2,8 @@ package sstable
 
 import (
 	"crypto/sha256"
+	"encoding/binary"
+	"errors"
 )
 
 type Hash [32]byte
@@ -36,7 +38,7 @@ func BuildTree(parts []Hashable) []Hash {
     }
 	var nodes []Node
 	
-	for var i int = 0; i < len(parts); i += 2 {
+	for i := 0; i < len(parts); i += 2 {
 		if i + 1 < len(parts) {
 			nodes = append(nodes, Node{Left: parts[i], Right: parts[i+1]})
 		} else {
@@ -72,12 +74,12 @@ func (m MerkleTree) Serialize() []byte {
 func DeserializeMerkleTree(data []byte) (*MerkleTree, error) {
     nodeCount, n := binary.Uvarint(data)
     if n <= 0 {
-        return MerkleTree{}, errors.New("Invalid node count")
+        return &MerkleTree{}, errors.New("Invalid node count")
     }
     data = data[n:]
 
     if len(data) < int(nodeCount)*32 {
-        return MerkleTree{}, errors.New("Invalid merkle tree data")
+        return &MerkleTree{}, errors.New("Invalid merkle tree data")
     }
 
     hashes := make([]Hash, nodeCount)
@@ -110,10 +112,10 @@ func CheckMerkleDifferences(trusted *MerkleTree, read *MerkleTree) []int {
 			right := 2*pos + 2
 
 			if left < len(trusted.Hashes) {
-				stack = append(stack, left)
+				queue = append(queue, left)
 			}
 			if right < len(trusted.Hashes) {
-				stack = append(stack, right)
+				queue = append(queue, right)
 			}
 		}
 	}

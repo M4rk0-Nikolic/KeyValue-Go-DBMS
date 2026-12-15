@@ -25,9 +25,10 @@ type SStableConfig struct {
     SummarySparcity uint64 `yaml:"SummarySparcity"`
 }
 
+var Global Config
+
 func LoadConfig(){
 	file, err := os.ReadFile("config.yaml")
-	var Global Config
 
 	if err != nil{
 		log.Println("Failed to open and read config.yaml - using defaults instead.")

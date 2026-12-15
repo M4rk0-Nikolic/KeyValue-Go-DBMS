@@ -10,6 +10,13 @@ const (
 	SizeSize = 2
 	TypeSize = 1
 	Total    = CrcSize + SizeSize + TypeSize
+)
+
+const (
+	CrcSize  = 4
+	SizeSize = 2
+	TypeSize = 1
+	Total    = CrcSize + SizeSize + TypeSize
 
 	TimestampSize   = 8
 	TombstoneSize   = 1
@@ -29,10 +36,10 @@ func (op Operation) Serialize() []byte {
 	}
 	offset += TombstoneSize
 
-	binary.LittleEndian.PutUint64(serialized[offset], op.KeySize)
+	binary.LittleEndian.PutUint64(serialized[offset:], op.KeySize)
 	offset += KeysizeSize
 
-	binary.LittleEndian.PutUint64(serialized[offset], op.ValueSize)
+	binary.LittleEndian.PutUint64(serialized[offset:], op.ValueSize)
 	offset += ValuesizeSize
 
 	offset += copy(serialized[offset:], op.Key)
@@ -52,10 +59,10 @@ func DeserializeOperation(data []byte) (Operation, int, error) {
 	operation.Tombstone = data[offset] != 0
 	offset += TombstoneSize
 
-	operation.KeySize = binary.LittleEndian.Uint64(data[offset])
+	operation.KeySize = binary.LittleEndian.Uint64(data[offset:])
 	offset += KeysizeSize
 
-	operation.ValueSize = binary.LittleEndian.Uint64(data[offset])
+	operation.ValueSize = binary.LittleEndian.Uint64(data[offset:])
 	offset += ValuesizeSize
 
 	if operation.KeySize > uint64(len(data)-offset) {
@@ -79,10 +86,10 @@ func (entry Entry) Serialize() []byte {
 	serialized := make([]byte, TimestampSize+NumberofopsSize)
 	offset := 0
 
-	binary.LittleEndian.PutUint64(serialized[offset], entry.Timestamp)
+	binary.LittleEndian.PutUint64(serialized[offset:], entry.Timestamp)
 	offset += TimestampSize
 
-	binary.LittleEndian.PutUint16(serialized[offset], entry.NumberOfOperations)
+	binary.LittleEndian.PutUint16(serialized[offset:], entry.NumberOfOperations)
 	offset += NumberofopsSize
 
 	for _, op := range entry.Operations {
@@ -104,10 +111,10 @@ func DeserializeEntry(data []byte) (Entry, int, error) {
 		return entry, 0, errors.New("Incomplete entry header")
 	}
 
-	entry.Timestamp = binary.LittleEndian.Uint64(data[offset])
+	entry.Timestamp = binary.LittleEndian.Uint64(data[offset:])
 	offset += TimestampSize
 
-	entry.NumberOfOperations = binary.LittleEndian.Uint16(data[offset])
+	entry.NumberOfOperations = binary.LittleEndian.Uint16(data[offset:])
 	offset += NumberofopsSize
 
 	for i := 0; i < int(entry.NumberOfOperations); i++ {
@@ -124,7 +131,7 @@ func DeserializeEntry(data []byte) (Entry, int, error) {
 		return entry, 0, errors.New("Missing trailing canary")
 	}
 
-	entry.TC = binary.LittleEndian.Uint64(data[offset])
+	entry.TC = binary.LittleEndian.Uint64(data[offset:])
 	offset += TcSize
 
 	return entry, offset, nil

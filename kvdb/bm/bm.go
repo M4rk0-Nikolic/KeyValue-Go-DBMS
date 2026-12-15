@@ -57,10 +57,10 @@ func (bm *BlockManager) Add(block Block) {
 }
 
 func (bm *BlockManager) IsCached(blockid BlockID) bool {
-	if _, isCached := bm.Blocks[block.ID]; isCached {
+	if _, isCached := bm.Blocks[blockid]; isCached {
 		return true
-		return false
 	}
+	return false
 }
 
 func (bm *BlockManager) ReadBlock(path string, blockNumber uint64) ([]byte, error) {
@@ -97,27 +97,28 @@ func (bm *BlockManager) ReadBlock(path string, blockNumber uint64) ([]byte, erro
 
 // In order to create file call WriteBlock(path string, 0, data []byte)
 func (bm *BlockManager) WriteBlock(path string, blockNumber uint64, data []byte) error {
-	file, erorr := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0644)
+	file, err := os.OpenFile(path, os.O_CREATE|os.O_WRONLY, 0644)
 
-	blockid := BlockID{path, blockNumber}
-
-	if error != nil {
+	if err != nil {
 		log.Println("Failed to open file in order to write block.")
 		return errors.New("Failed to write to file.")
 	}
 
 	defer file.Close()
 
+	blockid := BlockID{path, blockNumber}
+
 	offset := int64(BlockSize * blockNumber)
-	if len(data) != BlockSize {
+	if uint64(len(data)) != BlockSize {
 		return errors.New("Data passed was less than or more than the configured block size.")
 	}
 	file.WriteAt(data, int64(offset))
-	os.Sync(file)
+
+	err = file.Sync()
 
 	if err != nil {
-		log.Println("Failed to write block.")
-		return errors.New("Failed to write file.")
+		log.Println("Failed to sync block.")
+		return errors.New("Failed to sync block.")
 	}
 
 	if _, present := bm.Blocks[blockid]; present {

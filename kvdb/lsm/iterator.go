@@ -11,9 +11,9 @@ type lsmIterator struct {
 }
 
 func (it *lsmIterator) Next() (record.Record, bool) {
-	panic("not implemented") // change this later
+	return record.Record{}, false
 }
 
 func (it *lsmIterator) Stop() {
-
+	return
 }

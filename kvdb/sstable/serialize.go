@@ -9,14 +9,11 @@ import (
 	"strconv"
 )
 
-var BlockSize uint64 = config.Global.BlockManager.BlockSizeInKB * 1024
-var SummarySparcity uint64 = config.Global.SStable.SummarySparcity
-
 func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.BlockManager) SSTable {
 	var IndexOffsets []uint64
 	var BlockHashes []Hash
 	var fileOffset uint64 = 0
-	var fileName string = "sstable_" + strconv.Itoa(generation)
+	var fileName string = "sstable_" + strconv.Itoa(int(generation))
 	var recordCount uint64 = 0 
 
 	var dataOffset Section = Section{}
@@ -24,7 +21,7 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
     var summaryOffset Section = Section{}
     var indexOffset Section = Section{}
     var hashIndexOffset Section = Section{}
-    var metadataOffset Section = Section{}
+    var MerkleOffset Section = Section{}
 
 	// First Data Blocks
 	dataOffset.Start = fileOffset
@@ -33,7 +30,7 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 			Timestamp: i.Timestamp,
 			Tombstone: i.Tombstone,
 			ValueLength: uint64(len(i.Value)),
-			Value: i.Value
+			Value: i.Value,
 		}.Serialize()
 
 		IndexOffsets = append(IndexOffsets, fileOffset)
@@ -48,16 +45,15 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 		recordCount++
 	}
 	dataOffset.End = fileOffset
-	i.Close()
 
 	// Then Index Blocks
 	indexOffset.Start = fileOffset
 	n := 0
 	for i, hasNext := iterator.Next(); hasNext == true; {
 		indexEntry := IndexEntry {
-			Offset: IndexOffsets[n]
-    		KeyLength: uint64(len(i.Key))
-			Key: i.Key
+			Offset: IndexOffsets[n],
+    		KeyLength: uint64(len(i.Key)),
+			Key: []byte(i.Key),
 		}.Serialize()
 		
 		bytesWritten, hashes, err := SstableWrite(indexEntry, fileOffset, fileName, blockManager, true)
@@ -70,7 +66,6 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 		n++
 	}
 	indexOffset.Start = fileOffset
-	i.Close()
 
 	// Then Sparse Index (Summary)
 	summaryOffset.Start = fileOffset
@@ -78,9 +73,9 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 	for i, hasNext := iterator.Next(); hasNext == true; {
 		if n % SummarySparcity == 0 {
 			indexEntry := IndexEntry {
-				Offset: IndexOffsets[n]
-				KeyLength: uint64(len(i.Key))
-				Key: i.Key
+				Offset: IndexOffsets[n],
+				KeyLength: uint64(len(i.Key)),
+				Key: []byte(i.Key),
 			}.Serialize()
 		}
 		
@@ -94,12 +89,11 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 		n++
 	}
 	summaryOffset.Start = fileOffset
-	i.Close()
 	
 	// Then MetaBlock??? (Merkle Tree???) Blocks
-	metadataOffset.Start = fileOffset
+	MerkleOffset.Start = fileOffset
 	merkle := MerkleTree {
-		Hashes: BuildTree(BlockHashes)
+		Hashes: BuildTree(BlockHashes),
 	}.Serialize()
 	
 	bytesWritten, hashes, err := SstableWrite(merkle, fileOffset, fileName, blockManager, true)
@@ -109,8 +103,7 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 
 	fileOffset += bytesWritten
 
-	metadataOffset.Start = fileOffset
-	i.Close()
+	MerkleOffset.Start = fileOffset
 
 	// Then Filter Block
 	filterOffset.Start = fileOffset
@@ -122,7 +115,6 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 	}
 
 	filterOffset.Start = fileOffset
-	i.Close()
 
 	// Finally Footer Block
 	footer := Footer {
@@ -131,19 +123,18 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 		SummaryOffset: summaryOffset,
 		IndexOffset: indexOffset,
 		HashIndexOffset: hashIndexOffset,
-		MetadataOffset: metadataOffset,
+		MerkleOffset: MerkleOffset,
 	}
 
 	bytesWritten, hashes, err := SstableWrite(footer.Serialize(), fileOffset, fileName, blockManager, true)
 	if err != nil{
 		return err
 	}
-	i.Close()
 
 	return SSTable{
 		Path: fileName,
 		BlockManager: blockManager,
 		FileOffset: fileOffset,
-		Footer: footer
+		Footer: footer,
 	}
 }

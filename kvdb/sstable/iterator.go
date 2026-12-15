@@ -3,10 +3,11 @@ package sstable
 import (
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
 	"errors"
+	"strings"
 )
 
 type sstableIterator struct {
-    sstable *SSTable
+    sstable *SSTableManager
 	end uint64
 	pos uint64
 	done func(key string) bool
@@ -20,7 +21,7 @@ func (it *sstableIterator) Next() (record.Record, bool) {
 	}
 	
 	for it.pos < it.end {
-		b, read, err := SstableRead(it.pos, it.sstable.Path, it.sstable.BlockManager)
+		b, read, err := fragment.SstableRead(it.pos, it.sstable.Path, it.sstable.BlockManager)
 		if err != nil {
 			it.err, it.finished = err, true
 			return record.Record{}, false
@@ -39,7 +40,7 @@ func (it *sstableIterator) Next() (record.Record, bool) {
             return record.Record{}, false
 		}
 
-		vb, _, err := SstableRead(entry.Offset, it.sstable.Path, it.sstable.BlockManager)
+		vb, _, err := fragment.SstableRead(index.Offset, it.sstable.Path, it.sstable.BlockManager)
         if err != nil {
             it.err, it.finished = err, true
             return record.Record{}, false
@@ -51,7 +52,7 @@ func (it *sstableIterator) Next() (record.Record, bool) {
         }
 
 		if ve.Tombstone {
-			return it.Next()
+			continue
 		}
 
         return record.Record{
@@ -72,14 +73,16 @@ func (it *sstableIterator) Stop() {
 }
 
 func (sstable SSTableManager)newIterator(key string, done func(key string) bool) (*sstableIterator, error) {
-	footerBlock := FileOffset / BlockSize
-	footer, read, err := DeserializeFooter(SstableRead(footerBlock, sstable.Path, sstable.BlockManager))
+	footerBlock := sstable.FileOffset / BlockSize
+	footer, err := DeserializeFooter(fragment.SstableRead(footerBlock, sstable.Path, sstable.BlockManager))
 	if err != nil{
 		return nil, err
 	}
 
+	var pos uint64
+
 	if key != ""{
-		_, pos, present, __, err := sstable.SeekIndex(key)
+		_, seekPos, present, _, err := sstable.Seek(key)
 
 		if err != nil{
 			return nil, err
@@ -88,18 +91,20 @@ func (sstable SSTableManager)newIterator(key string, done func(key string) bool)
 		if !present {
 			return nil, nil
 		}
+
+		pos = seekPos
 	} else {
-		pos := footer.IndexOffset.Start
+		pos = footer.IndexOffset.Start
 	}
 	
 	return &sstableIterator{
-		sstable: sstable,
+		sstable: &sstable,
 		end: footer.IndexOffset.End,
 		pos: pos,
 		done: done,
 		finished: false,
 		err: nil,
-	}
+	}, nil
 }
 
 func (sstable SSTableManager) NewIterator() (*sstableIterator, error) {
@@ -119,6 +124,8 @@ func (sstable SSTableManager) NewPrefixIterator(prefix string) (*sstableIterator
 	if err != nil{
 		return nil, err
 	}
+
+	return it, nil
 }
 
 func (sstable SSTableManager) NewRangeIterator(min, max string) (*sstableIterator, error) {

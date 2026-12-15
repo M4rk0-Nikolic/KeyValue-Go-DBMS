@@ -15,13 +15,6 @@ const (
 	KindStructOp   EntryKind = 4 // probabilistic operand to merge
 )
 
-type BlobIndex struct {
-	FileNumber  uint64
-	Offset      uint64
-	Size        uint64
-	Compression uint8
-}
-
 type ValueEntry struct {
 	Kind        EntryKind
 	Timestamp   uint64
@@ -31,12 +24,13 @@ type ValueEntry struct {
 	Value       []byte
 }
 
-func (b BlobIndex) Serialize() []byte {
-	buf := binary.AppendUvarint(nil, b.FileNumber)
-	buf = binary.AppendUvarint(buf, b.Offset)
-	buf = binary.AppendUvarint(buf, b.Size)
-
-	return append(buf, b.Compression)
+type StructMetaEntry struct {
+	ID        string
+	Keyspace  string
+	Type      uint8 // BloomFilter, CountMinSketch, HyperLogLog, SimHash
+	Params    []byte
+	HashSeeds [][]byte
+	CreatedAt uint64
 }
 
 func (value ValueEntry) Serialize() []byte {
@@ -92,14 +86,12 @@ func DeserializeValueEntry(data []byte) (ValueEntry, error) {
 	value.Tombstone = data[0] == 1
 	data = data[1:]
 
-	value.ValueLength, err = readUvarint(&data)
-	if err != nil {
-		return value, err
-	}
-
 	if value.ValueLength > uint64(len(data)) {
 		return value, errors.New("Incomplete value")
 	}
+
+	value.Value = make([]byte, value.ValueLength)
+	copy(value.Value, data[:])
 
 	value.Value = make([]byte, int(value.ValueLength))
 	copy(value.Value, data[:value.ValueLength])

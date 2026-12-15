@@ -24,23 +24,23 @@ func (index IndexEntry) Serialize() []byte {
 
 func DeserializeIndexEntry(data []byte) (IndexEntry, error) {
 	var value IndexEntry
+	var err error
 
-	value.Offset, err := ReadUvarint(&data)
+	value.Offset, err = ReadUvarint(&data)
 	if err != nil {
 		return value, err
 	}
 
-	keyLength, err := ReadUvarint(&data)
+	value.KeyLength, err = ReadUvarint(&data)
 	if err != nil {
 		return value, err
 	}
-	value.KeyLength
 
-	if keyLength > uint64(len(data)) {
+	if value.KeyLength > uint64(len(data)) {
 		return value, errors.New("Incomplete key")
 	}
 
-	value.Key = make([]byte, keyLength)
+	value.Key = make([]byte, value.KeyLength)
 	copy(value.Key, data[:])
 
 	return value, nil
