@@ -32,25 +32,24 @@ func (n Node) hash() Hash {
 	return hash(append(l[:], r[:]...))
 }
 
-func BuildTree(parts []Hashable) []Hash {
+func BuildTree(parts []Hash) []Hash {
 	if len(parts) == 0 {
         return nil
     }
-	var nodes []Node
-	
-	for i := 0; i < len(parts); i += 2 {
-		if i + 1 < len(parts) {
-			nodes = append(nodes, Node{Left: parts[i], Right: parts[i+1]})
-		} else {
-			nodes = append(nodes, Node{Left: parts[i], Right: Hash{}})
-		}
+
+	size := 1
+	for size < len(parts) {
+		size *= 2
 	}
-	
-	if len(nodes) == 1 {
-		return append(nodes[0].hash(), parts...)
-	} else {
-		return append(BuildTree(parts), parts...)
+
+	nodes := make([]Hash, 2*size-1)
+	copy(nodes[size-1:], parts)
+
+	for i := size - 2; i >= 0; i-- {
+		nodes[i] = Node{Left: nodes[2*i+1], Right: nodes[2*i+2]}.hash()
 	}
+
+	return nodes
 }
 
 type MerkleTree struct {
@@ -58,7 +57,7 @@ type MerkleTree struct {
 }
 
 func (m MerkleTree) Serialize() []byte {
-	hashes := m.GetHashList()
+	hashes := m.Hashes
 
     result := make([]byte, len(hashes))
 
@@ -98,7 +97,7 @@ func CheckMerkleDifferences(trusted *MerkleTree, read *MerkleTree) []int {
 	queue := []int{0}
 
 	for len(queue) != 0{
-		pos := stack[0]
+		pos := queue[0]
 		queue = queue[1:]
 
 		isLeaf := 2*pos + 1 >= len(trusted.Hashes)

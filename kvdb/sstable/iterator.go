@@ -2,6 +2,7 @@ package sstable
 
 import (
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/fragment"
 	"errors"
 	"strings"
 )
@@ -30,7 +31,7 @@ func (it *sstableIterator) Next() (record.Record, bool) {
 
 		index, err := DeserializeIndexEntry(b)
 		if err != nil {
-			it.err, it.err, it.finished = err, true
+			it.err, it.finished = err, true
 			return record.Record{}, false
 		}
 		key := string(index.Key)
@@ -73,8 +74,7 @@ func (it *sstableIterator) Stop() {
 }
 
 func (sstable SSTableManager)newIterator(key string, done func(key string) bool) (*sstableIterator, error) {
-	footerBlock := sstable.FileOffset / BlockSize
-	footer, err := DeserializeFooter(fragment.SstableRead(footerBlock, sstable.Path, sstable.BlockManager))
+	footer, err := sstable.readFooter()
 	if err != nil{
 		return nil, err
 	}

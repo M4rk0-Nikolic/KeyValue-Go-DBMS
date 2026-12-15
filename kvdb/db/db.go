@@ -3,15 +3,15 @@ package db
 import (
 	"errors"
 	"fmt"
-	"log"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
+	//"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/wal"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/lsm"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/blob"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/memtable"
 )
 
-var ConsoleOrServer uint64 = config.Global
+// var ConsoleOrServer bool = config.Global
 
 // Keyspaces should have their own memtables, LSM trees etc. (According to the specifications)
 // So probably create multiple instances of DB struct or something?
@@ -42,13 +42,13 @@ type DB struct {
 //
 func (d *DB) Get(key string, keyspace string) ([]byte, error){
 
-	return []byte(), nil
+	return []byte{}, nil
 }
 
 func (d *DB) Put(key string, value any, ttl int, keyspace string) error{
 	var valueBytes []byte
 
-	switch v := valueBytes.(type){
+	switch v := value.(type){
 	case string:
 		valueBytes = []byte(v)
 	case []byte:
@@ -56,6 +56,8 @@ func (d *DB) Put(key string, value any, ttl int, keyspace string) error{
 	default:
 		return errors.New("Incorrect type passed to value parameter. PUT only supports string or []byte value types.")
 	}
+
+	fmt.Println(valueBytes)
 	
 	return nil
 }
@@ -71,6 +73,8 @@ func (d *DB) Delete(key any, keyspace string) error{
 	default:
 		return errors.New("Incorrect type passed. Delete only supports string or []byte types.")
 	}
+
+	fmt.Println(keyBytes)
 	
 	return nil
 }
@@ -80,22 +84,22 @@ func (d *DB) Delete(key any, keyspace string) error{
 //
 func (d *DB) PREFIX_SCAN(key string) ([]byte, error){
 
-	return []byte(), nil
+	return []byte{}, nil
 }
 
 func (d *DB) RANGE_SCAN(key string) ([]byte, error){
 
-	return []byte(), nil
+	return []byte{}, nil
 }
 
 func (d *DB) PREFIX_ITERATE(key string) ([]byte, error){
 
-	return []byte(), nil
+	return []byte{}, nil
 }
 
 func (d *DB) RANGE_ITERATE(key string) ([]byte, error){
 
-	return []byte(), nil
+	return []byte{}, nil
 }
 
 //
@@ -103,12 +107,12 @@ func (d *DB) RANGE_ITERATE(key string) ([]byte, error){
 //
 func (d *DB) BATCH_WRITE(key string) ([]byte, error){
 
-	return []byte(), nil
+	return []byte{}, nil
 }
 
 func (d *DB) DELETE_RANGE(key string) ([]byte, error){
 
-	return []byte(), nil
+	return []byte{}, nil
 }
 
 //
@@ -116,20 +120,20 @@ func (d *DB) DELETE_RANGE(key string) ([]byte, error){
 //
 func (d *DB) BF_CREATE(key string) ([]byte, error){
 
-	return []byte(), nil
+	return []byte{}, nil
 }
 
 func (d *DB) CMS_CREATE(key string) ([]byte, error){
 
-	return []byte(), nil
+	return []byte{}, nil
 }
 
 func (d *DB) HLL_CREATE(key string) ([]byte, error){
 
-	return []byte(), nil
+	return []byte{}, nil
 }
 
 func (d *DB) SIMHASH_CREATE(key string) ([]byte, error){
 
-	return []byte(), nil
+	return []byte{}, nil
 }
