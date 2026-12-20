@@ -42,12 +42,15 @@ TokenBucket:
 In `server` mode the engine speaks over a localhost port
 
 
-# Implementation Details
+# Architecture
 - Memtables 
 - Segmented WAL
-- SSTables with their respective parts (compression, data, index, summary, filter ...)
+- SSTables with their respective parts (compression, data, hash block index, filter ...)
 - LSM tree
 - Probabalistic data structures
+
+## Read Path
+![Read Path](read_path.png)
 
 # Supported Operations
 
