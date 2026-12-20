@@ -5,7 +5,7 @@ import (
     "errors"
 )
 
-func (fragment Fragment)SerializeFragment() []byte{
+func (fragment Fragment) SerializeFragment() []byte{
 	result := make([]byte, fragment.Size + SizeSize + CrcSize + TypeSize)
 	
 	binary.LittleEndian.PutUint32(result, fragment.CRC)

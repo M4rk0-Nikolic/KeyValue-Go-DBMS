@@ -1,18 +1,29 @@
 package wal
 
-import "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
-
-const (
-	TimestampSize = 8
-	TombstoneSize = 1
-	KeysizeSize = 8
-	NumberofopsSize = 2
-	ValuesizeSize = 8
-	TcSize = 8
+import ( 
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
 )
 
+const (
+	KeysizeSize = 8
+	NumberofOpsSize = 2
+	ValueSizeSize = 8
+	TcSize = 8
+
+	CrcSize = 4
+	SizeSize = 2
+	TypeSize = 1
+	Total = CrcSize + SizeSize + TypeSize
+)
+
+type WAL interface {
+	Append(entry record.Entry) error
+	AppendBatch(entries []record.Entry) error
+	Recover(lastSequenceNumber uint64, memtable *memtable.Memtable) ([]record.Entry, error)
+}
+
 type Operation struct {
-	Tombstone bool
 	KeySize uint64
 	ValueSize uint64
 	Key []byte
@@ -20,7 +31,6 @@ type Operation struct {
 }
 
 type Entry struct {
-	Timestamp uint64
 	NumberOfOperations uint16
 	Operations []Operation
 	TC uint64

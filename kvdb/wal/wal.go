@@ -13,29 +13,8 @@ import (
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/memtable"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/fragment"
 )
-
-type WAL interface {
-	Append(entry Entry) error
-	AppendBatch(entries []Entry) error
-	Recover() ([]Entry, error)
-}
-
-type FragmentType uint8
-
-const (
-	Full   FragmentType = 0
-	Start  FragmentType = 1
-	Middle FragmentType = 2
-	End    FragmentType = 3
-)
-
-type Fragment struct {
-	CRC     uint32
-	Size    uint16
-	Type    FragmentType
-	Payload []byte
-}
 
 var BlockSize uint64 = config.Global.BlockManager.BlockSizeInKB * 1024
 var BlocksInSegment uint64 = config.Global.WAL.LengthOfSegInBlocks
@@ -50,7 +29,7 @@ func GetSegPath(num uint16) string {
 	return str
 }
 
-func (segwal SegWAL) Recover(memtable *memtable.Memtable) error {
+func (segwal SegWAL) Recover(lastSequenceNumber uint64, memtable *memtable.Memtable) error {
 	err := os.MkdirAll("../data/wal", 0755)
 	if err != nil {
 		return err
@@ -171,7 +150,7 @@ func (segwal *SegWAL) Append(records []record.Record) error {
 	if segwal.HotSegment.Path == "" || len(segwal.Segments) == 0 {
 		newseg := WALSegment{
 			SequenceNumber: 1,
-			Path:           GetSegPath(1),
+			Path: GetSegPath(1),
 		}
 		segwal.Segments = append(segwal.Segments, newseg)
 		segwal.HotSegment = newseg
@@ -182,17 +161,17 @@ func (segwal *SegWAL) Append(records []record.Record) error {
 
 	first := true
 	walentry := Entry{
-		Timestamp:          uint64(time.Now().Unix()),
+		Timestamp: uint64(time.Now().Unix()),
 		NumberOfOperations: uint16(len(records)),
-		Operations:         []Operation{},
-		TC:                 0xDEADBEEFFEEDFACE,
+		Operations: []Operation{},
+		TC: 0xDEADBEEFFEEDFACE,
 	}
 	for _, record := range records {
 		walentry.Operations = append(walentry.Operations, Operation{
 			Tombstone: record.Tombstone,
-			Key:       []byte(record.Key),
-			Value:     record.Value,
-			KeySize:   uint64(len(record.Key)),
+			Key: []byte(record.Key),
+			Value: record.Value,
+			KeySize: uint64(len(record.Key)),
 			ValueSize: uint64(len(record.Value)),
 		})
 	}

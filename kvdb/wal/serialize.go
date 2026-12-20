@@ -5,14 +5,7 @@ import (
 	"errors"
 )
 
-const (
-	CrcSize = 4
-	SizeSize = 2
-	TypeSize = 1
-	Total = CrcSize + SizeSize + TypeSize
-)
-
-func (op Operation)Serialize() []byte{
+func (op Operation) Serialize() []byte{
 	length := len(op.Key) + len(op.Value) + TombstoneSize + KeysizeSize + ValuesizeSize
 	serialized := make([]byte, length)
 	offset := 0
@@ -69,7 +62,7 @@ func DeserializeOperation(data []byte) (Operation, int, error){
 }
 
 
-func (entry Entry)Serialize() []byte{
+func (entry Entry) Serialize() []byte{
 	serialized := make([]byte, TimestampSize + NumberofopsSize)
 	offset := 0
 
@@ -122,48 +115,4 @@ func DeserializeEntry(data []byte) (Entry, int, error) {
 	offset += TcSize
 
 	return entry, offset, nil
-}
-
-func (fragment Fragment)SerializeFragment() []byte{
-	result := make([]byte, fragment.Size + SizeSize + CrcSize + TypeSize)
-	
-	binary.LittleEndian.PutUint32(result, fragment.CRC)
-	binary.LittleEndian.PutUint16(result[CrcSize:], fragment.Size)
-	
-	result[CrcSize+SizeSize] = byte(fragment.Type)
-
-	copy(result[SizeSize + CrcSize + TypeSize:], fragment.Payload)
-
-	return result
-}
-
-func DeserializeFragment(data []byte) (Fragment, int, error) {
-    var fragment Fragment
-    offset := 0
-
-    headerSize := CrcSize + SizeSize + TypeSize
-
-    if len(data) < headerSize {
-        return fragment, 0, errors.New("Incomplete fragment header")
-    }
-
-    fragment.CRC = binary.LittleEndian.Uint32(data[offset:])
-    offset += CrcSize
-
-    fragment.Size = binary.LittleEndian.Uint16(data[offset:])
-    offset += SizeSize
-
-    fragment.Type = FragmentType(data[offset])
-    offset += TypeSize
-
-    if int(fragment.Size) > len(data) - offset {
-        return fragment, 0, errors.New("Incomplete fragment payload")
-    }
-
-    fragment.Payload = make([]byte, int(fragment.Size))
-
-	copy(fragment.Payload, data[offset:offset+int(fragment.Size)])
-    offset += int(fragment.Size)
-
-    return fragment, offset, nil
 }
