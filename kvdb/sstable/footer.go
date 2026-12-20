@@ -1,13 +1,10 @@
-package old
+package sstable
 
 import (
     "encoding/binary"
     "errors"
-    "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/fragment"
+    // "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/fragment"
 )
-
-type Footer struct {
-}
 
 func ReadUvarint(data *[]byte) (uint64, error) {
     value, n := binary.Uvarint(*data)
@@ -22,5 +19,5 @@ func ReadUvarint(data *[]byte) (uint64, error) {
 }
 
 func (sstable SSTableManager) readFooter() (Footer, error) {
-    
+    return Footer{}, nil
 }

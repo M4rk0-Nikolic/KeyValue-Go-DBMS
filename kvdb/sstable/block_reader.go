@@ -196,7 +196,7 @@ func (r *BlockReader) GetExact(target record.InternalKey) (record.Entry, bool, e
 
 		if r.buckets[bucket] == 255 || r.buckets[bucket] == 254 {				
 		} else{ 
-			r.RestartKey(r.buckets[bucket])
+			// r.RestartKey(r.buckets[bucket])
 			//linear scan or?
 		}
 	}

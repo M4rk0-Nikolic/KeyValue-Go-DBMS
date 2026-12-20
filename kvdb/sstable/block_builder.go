@@ -3,7 +3,7 @@ package sstable
 import(
 	"encoding/binary"
 	"errors"
-	"math"
+	// "math"
 
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
 )
@@ -74,7 +74,7 @@ func (b *BlockBuilder) Add(key record.InternalKey, value []byte) error {
 	}
 
 	if b.hashIndexEnabled {
-		b.hashEntries = append(b.hashEntries, HashIndexEntry{hash: key.Hash(), restartIndex: len(b.restarts) - 1})
+		// b.hashEntries = append(b.hashEntries, HashIndexEntry{hash: key.Hash(), restartIndex: len(b.restarts) - 1})
 	}
 
 	unshared := len(key.UserKey) - shared
@@ -116,29 +116,29 @@ func (b *BlockBuilder) Finish() ([]byte, error) {
 			b.hashIndexLoadFactor = DefaultHashIndexLoadFactor
 		}
 
-		numBuckets := int(math.Ceil(float64(b.entryCount) / loadFactor))
-
-		if numBuckets > 0 && numBuckets <= MaxHashIndexBuckets{
-			buckets = make([]byte, numBuckets)
-			for i := range buckets {
-				buckets[i] = HashIndexNoEntry
-			}
-			for _, h := range b.hashEntries {
-				bucketIndex := h.hash % uint32(numBuckets)
-				restartIndex := uint8(h.restartIndex)
-
-				switch buckets[bucketIndex] {
-				case HashIndexNoEntry:
-					buckets[bucketIndex] = restartIndex
-				case restartIndex:
-					// same restart interval
-				case HashIndexCollision:
-					// already colision
-				default:
-					buckets[bucketIndex] = HashIndexCollision
-				}
-			}
-		} 
+		// numBuckets := int(math.Ceil(float64(b.entryCount) / loadFactor))
+		// 
+		// if numBuckets > 0 && numBuckets <= MaxHashIndexBuckets{
+		// 	buckets = make([]byte, numBuckets)
+		// 	for i := range buckets {
+		// 		buckets[i] = HashIndexNoEntry
+		// 	}
+		// 	for _, h := range b.hashEntries {
+		// 		bucketIndex := h.hash % uint32(numBuckets)
+		// 		restartIndex := uint8(h.restartIndex)
+		// 
+		// 		switch buckets[bucketIndex] {
+		// 		case HashIndexNoEntry:
+		// 			buckets[bucketIndex] = restartIndex
+		// 		case restartIndex:
+		// 			// same restart interval
+		// 		case HashIndexCollision:
+		// 			// already colision
+		// 		default:
+		// 			buckets[bucketIndex] = HashIndexCollision
+		// 		}
+		// 	}
+		// } 
 	}
 
 	for _, restart := range b.restarts {
