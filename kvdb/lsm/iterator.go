@@ -8,7 +8,6 @@ type Iterator interface {
 }
 
 type lsmIterator struct {
-
 }
 
 func (it *lsmIterator) Next() (record.Record, bool) {

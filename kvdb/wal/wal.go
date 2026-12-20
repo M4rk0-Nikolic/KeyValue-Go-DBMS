@@ -1,38 +1,39 @@
 package wal
 
 import (
-	"log"
 	"encoding/binary"
-	"os"
+	"errors"
 	"hash/crc32"
+	"log"
+	"os"
 	"strconv"
 	"strings"
-	"errors"
 	"time"
+
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/memtable"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
 )
 
 type WAL interface {
-    Append(entry Entry) error
-    AppendBatch(entries []Entry) error
-    Recover() ([]Entry, error)
+	Append(entry Entry) error
+	AppendBatch(entries []Entry) error
+	Recover() ([]Entry, error)
 }
 
 type FragmentType uint8
 
 const (
-	Full FragmentType = 0
-	Start FragmentType = 1
+	Full   FragmentType = 0
+	Start  FragmentType = 1
 	Middle FragmentType = 2
-	End FragmentType = 3
+	End    FragmentType = 3
 )
 
 type Fragment struct {
-	CRC uint32
-	Size uint16
-	Type FragmentType
+	CRC     uint32
+	Size    uint16
+	Type    FragmentType
 	Payload []byte
 }
 
@@ -49,23 +50,23 @@ func GetSegPath(num uint16) string {
 	return str
 }
 
-func (segwal SegWAL)Recover(memtable *memtable.Memtable) error{
+func (segwal SegWAL) Recover(memtable *memtable.Memtable) error {
 	err := os.MkdirAll("../data/wal", 0755)
 	if err != nil {
 		return err
 	}
 
 	entries, err2 := os.ReadDir("../data/wal")
-	if err2 != nil{
+	if err2 != nil {
 		return err2
 	}
 
 	var walLogs []WALSegment = []WALSegment{}
 
-	for n, entry := range entries{
-		if !entry.IsDir(){
-			if (strings.HasPrefix(entry.Name(), "wal_")) &&  (strings.HasSuffix(entry.Name(), ".log")){
-				walLogs = append(walLogs, WALSegment{ SequenceNumber: uint16(n), Path: entry.Name() })
+	for n, entry := range entries {
+		if !entry.IsDir() {
+			if (strings.HasPrefix(entry.Name(), "wal_")) && (strings.HasSuffix(entry.Name(), ".log")) {
+				walLogs = append(walLogs, WALSegment{SequenceNumber: uint16(n), Path: entry.Name()})
 			}
 		}
 	}
@@ -80,10 +81,10 @@ func (segwal SegWAL)Recover(memtable *memtable.Memtable) error{
 	buffer := []byte{}
 
 	for _, entry := range toBeReplayed {
-		for currentBlock := 0 ; uint64(currentBlock) < maxBlock ; currentBlock++ {
+		for currentBlock := 0; uint64(currentBlock) < maxBlock; currentBlock++ {
 			data, err := segwal.BlockManager.ReadBlock(entry.Name(), uint64(currentBlock))
 
-			if err != nil{
+			if err != nil {
 				return err
 			}
 
@@ -93,19 +94,19 @@ func (segwal SegWAL)Recover(memtable *memtable.Memtable) error{
 				size := binary.LittleEndian.Uint16(fragmentHeader[4:])
 				typ := FragmentType(fragmentHeader[6])
 
-				switch typ{
+				switch typ {
 				case Full:
-					if expectedCrc32 != crc32.ChecksumIEEE(data[7:7+int(size)]){
+					if expectedCrc32 != crc32.ChecksumIEEE(data[7:7+int(size)]) {
 						log.Println("Failed to recover one record.")
 						continue
 					}
-					entry, _, err := DeserializeEntry(data[7:7+int(size)])
-					
-					if(err != nil){
+					entry, _, err := DeserializeEntry(data[7 : 7+int(size)])
+
+					if err != nil {
 						return err
 					}
 
-					if entry.TC != 0xDEADBEEFFEEDFACE{
+					if entry.TC != 0xDEADBEEFFEEDFACE {
 						log.Println("Failed to recover one record.")
 						continue
 					}
@@ -113,7 +114,7 @@ func (segwal SegWAL)Recover(memtable *memtable.Memtable) error{
 					continue
 				case Start:
 					fragmentStarted = true
-					if expectedCrc32 != crc32.ChecksumIEEE(data[7:7+int(size)]){
+					if expectedCrc32 != crc32.ChecksumIEEE(data[7:7+int(size)]) {
 						log.Println("Failed to recover one record.")
 						fragmentStarted = false
 						continue
@@ -121,7 +122,7 @@ func (segwal SegWAL)Recover(memtable *memtable.Memtable) error{
 					buffer = append(buffer, data[7:7+int(size)]...)
 					continue
 				case Middle:
-					if (expectedCrc32 != crc32.ChecksumIEEE(data[7:7+int(size)])) || fragmentStarted == false{
+					if (expectedCrc32 != crc32.ChecksumIEEE(data[7:7+int(size)])) || fragmentStarted == false {
 						log.Println("Failed to recover one record.")
 						fragmentStarted = false
 						buffer = []byte{}
@@ -130,19 +131,19 @@ func (segwal SegWAL)Recover(memtable *memtable.Memtable) error{
 					buffer = append(buffer, data[7:7+int(size)]...)
 					continue
 				case End:
-					if (expectedCrc32 != crc32.ChecksumIEEE(data[7:7+int(size)])) || fragmentStarted == false{
+					if (expectedCrc32 != crc32.ChecksumIEEE(data[7:7+int(size)])) || fragmentStarted == false {
 						log.Println("Failed to recover one record.")
 						fragmentStarted = false
 						buffer = []byte{}
 						continue
 					}
-					entry, _, err := DeserializeEntry(data[7:7+int(size)])
-					
-					if(err != nil){
+					entry, _, err := DeserializeEntry(data[7 : 7+int(size)])
+
+					if err != nil {
 						return err
 					}
 
-					if entry.TC != 0xDEADBEEFFEEDFACE{
+					if entry.TC != 0xDEADBEEFFEEDFACE {
 						log.Println("Failed to recover one record.")
 						continue
 					}
@@ -160,17 +161,17 @@ func (segwal SegWAL)Recover(memtable *memtable.Memtable) error{
 
 func (segwal *SegWAL) SwapSegment() {
 	oldNum := segwal.HotSegment.SequenceNumber
-	newSeg := WALSegment{ SequenceNumber: uint16(oldNum + 1), Path: GetSegPath(oldNum + 1) }
+	newSeg := WALSegment{SequenceNumber: uint16(oldNum + 1), Path: GetSegPath(oldNum + 1)}
 	segwal.Segments = append(segwal.Segments, segwal.HotSegment)
 	segwal.HotSegment = newSeg
 	segwal.SegmentBytes = 0
 }
 
-func (segwal *SegWAL) Append(records []record.Record) error{
+func (segwal *SegWAL) Append(records []record.Record) error {
 	if segwal.HotSegment.Path == "" || len(segwal.Segments) == 0 {
-		newseg := WALSegment {
+		newseg := WALSegment{
 			SequenceNumber: 1,
-			Path: GetSegPath(1),
+			Path:           GetSegPath(1),
 		}
 		segwal.Segments = append(segwal.Segments, newseg)
 		segwal.HotSegment = newseg
@@ -180,18 +181,18 @@ func (segwal *SegWAL) Append(records []record.Record) error{
 	blockIndex := segwal.SegmentBytes / BlockSize
 
 	first := true
-	walentry := Entry {
-		Timestamp: uint64(time.Now().Unix()),
+	walentry := Entry{
+		Timestamp:          uint64(time.Now().Unix()),
 		NumberOfOperations: uint16(len(records)),
-		Operations: []Operation{},
-		TC: 0xDEADBEEFFEEDFACE,
-		}
+		Operations:         []Operation{},
+		TC:                 0xDEADBEEFFEEDFACE,
+	}
 	for _, record := range records {
-	walentry.Operations = append(walentry.Operations, Operation{
+		walentry.Operations = append(walentry.Operations, Operation{
 			Tombstone: record.Tombstone,
-			Key: []byte(record.Key),
-			Value: record.Value,
-			KeySize: uint64(len(record.Key)),
+			Key:       []byte(record.Key),
+			Value:     record.Value,
+			KeySize:   uint64(len(record.Key)),
 			ValueSize: uint64(len(record.Value)),
 		})
 	}
@@ -199,8 +200,8 @@ func (segwal *SegWAL) Append(records []record.Record) error{
 
 	for len(data) > 0 {
 		block, err := segwal.BlockManager.ReadBlock(segwal.HotSegment.Path, blockIndex)
-		
-		if err != nil{
+
+		if err != nil {
 			return err
 		}
 
@@ -212,7 +213,7 @@ func (segwal *SegWAL) Append(records []record.Record) error{
 		remaining := BlockSize - (segwal.SegmentBytes % BlockSize)
 
 		if remaining < Total {
-			copy(block[BlockSize - remaining: BlockSize], make([]byte, remaining))
+			copy(block[BlockSize-remaining:BlockSize], make([]byte, remaining))
 			segwal.BlockManager.WriteBlock(segwal.HotSegment.Path, blockIndex, block)
 			continue
 		}
@@ -234,16 +235,16 @@ func (segwal *SegWAL) Append(records []record.Record) error{
 
 		payload := data[:n]
 
-		copy(block[BlockSize-remaining:], Fragment{ 
-			Type: typ,
+		copy(block[BlockSize-remaining:], Fragment{
+			Type:    typ,
 			Payload: payload,
-			CRC: crc32.ChecksumIEEE(payload),
-			Size: uint16(len(payload)),
+			CRC:     crc32.ChecksumIEEE(payload),
+			Size:    uint16(len(payload)),
 		}.SerializeFragment())
 
 		segwal.BlockManager.WriteBlock(segwal.HotSegment.Path, blockIndex, block)
 
-		if (typ != Full) && (typ != End){
+		if (typ != Full) && (typ != End) {
 			blockIndex += 1
 		}
 

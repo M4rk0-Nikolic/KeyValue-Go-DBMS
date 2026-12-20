@@ -1,5 +1,5 @@
 package db
 
-func Main(){
-	
+func Main() {
+
 }
