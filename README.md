@@ -41,7 +41,6 @@ TokenBucket:
 
 In `server` mode the engine speaks over a localhost port
 
-
 # Architecture
 - Memtables 
 - Segmented WAL

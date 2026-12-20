@@ -1,4 +1,4 @@
-package sstable
+package old
 
 import (
 	"crypto/sha256"

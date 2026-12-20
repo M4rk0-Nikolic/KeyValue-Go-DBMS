@@ -22,20 +22,24 @@ type BlockReader struct {
     entries []byte
     restarts []uint32
     buckets []byte
+}
+
+type Cursor struct {
+	br *BlockReader
 	pos int
 	err error
 }
 
-func (r *BlockReader) next() uint64 {
-	if r.err != nil { return 0 } 
+func (c *Cursor) next() uint64 {
+	if c.err != nil { return 0 } 
 
-	v, n := binary.Uvarint(r.entries[r.pos:])
+	v, n := binary.Uvarint(c.br.entries[c.pos:])
 	if n <= 0 {
-		r.err = ErrInvalidUvarInt
+		c.err = ErrInvalidUvarInt
 		return 0
 	}
 
-	r.pos += n
+	c.pos += n
 	return v
 }
 
@@ -119,35 +123,42 @@ func (r *BlockReader) decodeEntryAt(offset int, prevUserKey []byte) (record.Entr
 		return record.Entry{}, 0, ErrCorruptedBlock
 	}
 	
-	r.pos = offset
+	c := Cursor{ br: r, pos: offset, err: nil}
 
-	shared := r.next()
-	unshared := r.next()
-	valuelength := r.next()
-	if r.err != nil {
-		return record.Entry{}, 0, r.err
+	shared := c.next()
+	unshared := c.next()
+	valuelength := c.next()
+	if c.err != nil {
+		return record.Entry{}, 0, c.err
 	}
 
-	UserKey := make([]byte, int(shared+unshared))
-	UserKeySuffix := r.entries[r.pos:r.pos+int(unshared)]
-	UserKeyPrefix := prevUserKey[:shared]
-	UserKey = append(UserKey, UserKeyPrefix...)
-	UserKey = append(UserKey, UserKeySuffix...)
-	r.pos += int(shared)
-
-	Timestamp := r.next()
-	Sequence := r.next()
-	Type := r.next()
-	if r.err != nil {
-		return record.Entry{}, 0, r.err
+	if !(shared <= uint64(len(prevUserKey))){
+		return record.Entry{}, 0, ErrCorruptedBlock
 	}
-
-	if valuelength > uint64(len(r.entries)-r.pos) {
+	if !(unshared <= uint64(len(r.entries)-c.pos)){
 		return record.Entry{}, 0, ErrCorruptedBlock
 	}
 
-	Value := r.entries[r.pos:r.pos+int(valuelength)]
-	r.pos += int(valuelength)
+	UserKey := make([]byte, 0, int(shared+unshared))
+	UserKeySuffix := r.entries[c.pos:c.pos+int(unshared)]
+	UserKeyPrefix := prevUserKey[:shared]
+	UserKey = append(UserKey, UserKeyPrefix...)
+	UserKey = append(UserKey, UserKeySuffix...)
+	c.pos += int(unshared)
+
+	Timestamp := c.next()
+	Sequence := c.next()
+	Type := c.next()
+	if c.err != nil {
+		return record.Entry{}, 0, c.err
+	}
+
+	if valuelength > uint64(len(r.entries)-c.pos) {
+		return record.Entry{}, 0, ErrCorruptedBlock
+	}
+
+	Value := r.entries[c.pos:c.pos+int(valuelength)]
+	c.pos += int(valuelength)
 
 	Key := record.InternalKey{
 			UserKey: UserKey,
@@ -163,11 +174,11 @@ func (r *BlockReader) decodeEntryAt(offset int, prevUserKey []byte) (record.Entr
 	return record.Entry{
 		Key: Key,
 		Value: Value,
-	}, r.pos, nil
+	}, c.pos, nil
 }
 
 func (r *BlockReader) RestartKey(i int) (record.Entry, error){
-	if i > len(r.restarts) { return record.Entry{}, ErrInvalidRestart }
+	if i < 0 || i >= len(r.restarts) { return record.Entry{}, ErrInvalidRestart }
 
 	offset := r.restarts[i]
 
@@ -178,18 +189,29 @@ func (r *BlockReader) RestartKey(i int) (record.Entry, error){
 	return entry, nil
 }
 
-func (r *BlockReader) Seek(target record.InternalKey) (record.Entry, bool, error){
-	if len(r.buckets) != 0 { return record.Entry{}, false, nil }
+func (r *BlockReader) GetExact(target record.InternalKey) (record.Entry, bool, error){
 	if len(r.restarts) == 0 { return record.Entry{}, false, nil }
+	if len(r.buckets) != 0 { 
+		bucket := target.Hash() % uint32(len(r.buckets))
 
-	lo, hi := 0, len(r.restarts)-1
+		if r.buckets[bucket] == 255 || r.buckets[bucket] == 254 {				
+		} else{ 
+			r.RestartKey(r.buckets[bucket])
+			//linear scan or?
+		}
+	}
+	return record.Entry{}, false, nil
+}
+
+func (r *BlockReader) SeekGreaterEqual(target record.InternalKey) (record.Entry, bool, error){
+	lo, hi := 0, len(r.restarts)
 
 	var entry record.Entry
 	var err error
 	var mid int
 	var comp int
 
-	for lo <= hi {
+	for lo < hi {
 		mid = (lo + hi)/2
 		entry, err = r.RestartKey(mid)
 
@@ -199,11 +221,18 @@ func (r *BlockReader) Seek(target record.InternalKey) (record.Entry, bool, error
 
 		if comp < 0 {
 			lo = mid + 1
-		} else if comp == 0 {
-			return entry, true, nil
 		} else {
-			hi = mid - 1 
+			hi = mid
 		}
 	}
-	return entry, false, nil
+
+	if mid == len(r.restarts) {
+		return record.Entry{}, false, nil
+	} else {
+		entry, err = r.RestartKey(mid)
+
+		if err != nil { return entry, false, err }
+
+		return entry, true, nil
+	}
 }

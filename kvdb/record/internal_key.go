@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"encoding/binary"
 	"errors"
+
+	"github.com/twmb/murmur3"
 )
 
 const (
@@ -47,6 +49,10 @@ func (k InternalKey) Encode() []byte{
 	binary.LittleEndian.PutUint64(buf[len(k.UserKey):], k.Timestamp)
 	binary.LittleEndian.PutUint64(buf[len(k.UserKey)+TimestampSize:], k.Trailer())
 	return buf
+}
+
+func (k InternalKey) Hash() uint32{
+	return murmur3.Sum32(k.UserKey)
 }
 
 func DecodeInternalKey(data []byte) (InternalKey, error) {

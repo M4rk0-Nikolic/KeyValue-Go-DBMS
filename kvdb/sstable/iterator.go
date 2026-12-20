@@ -1,4 +1,4 @@
-package sstable
+package old
 
 import (
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"

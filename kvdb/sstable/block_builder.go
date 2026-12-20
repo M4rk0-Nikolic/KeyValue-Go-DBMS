@@ -3,6 +3,7 @@ package sstable
 import(
 	"encoding/binary"
 	"errors"
+	"math"
 
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
 )
@@ -31,16 +32,22 @@ type BlockBuilder struct {
 	buf []byte
 	restarts []uint32
 	restartInterval int
+
+	hashEntries []HashIndexEntry
+	buckets []uint8
+	hashIndexEnabled bool
+	hashIndexLoadFactor float64
+
 	entryCount int
 	lastKey record.InternalKey
 	finished bool
 }
 
-func NewBlockBuilder(restartInterval int) BlockBuilder {
+func NewBlockBuilder(restartInterval int, hashIndexEnabled bool) BlockBuilder {
 	if restartInterval <= 0 {
 		restartInterval = DefaultRestartInterval
 	}
-	return BlockBuilder{restartInterval: restartInterval}
+	return BlockBuilder{restartInterval: restartInterval, hashIndexEnabled: hashIndexEnabled}
 }
 
 func (b *BlockBuilder) Add(key record.InternalKey, value []byte) error {
@@ -64,6 +71,10 @@ func (b *BlockBuilder) Add(key record.InternalKey, value []byte) error {
 		b.restarts = append(b.restarts, uint32(len(b.buf)))
 	} else {
 		shared = commonPrefixLen(b.lastKey.UserKey, key.UserKey)
+	}
+
+	if b.hashIndexEnabled {
+		b.hashEntries = append(b.hashEntries, HashIndexEntry{hash: key.Hash(), restartIndex: len(b.restarts) - 1})
 	}
 
 	unshared := len(key.UserKey) - shared
@@ -97,14 +108,49 @@ func (b *BlockBuilder) Finish() ([]byte, error) {
 	if uint64(len(b.restarts)) > uint64(maxUint32) {
 		return nil, ErrBlockTooLarge
 	}
-	
+
+	var buckets []byte
+
+	if b.hashIndexEnabled && b.entryCount > 0 && len(b.restarts) <= MaxHashIndexRestarts {
+		if b.hashIndexLoadFactor < MinHashIndexLoadFactor || b.hashIndexLoadFactor > MaxHashIndexLoadFactor{
+			b.hashIndexLoadFactor = DefaultHashIndexLoadFactor
+		}
+
+		numBuckets := int(math.Ceil(float64(b.entryCount) / loadFactor))
+
+		if numBuckets > 0 && numBuckets <= MaxHashIndexBuckets{
+			buckets = make([]byte, numBuckets)
+			for i := range buckets {
+				buckets[i] = HashIndexNoEntry
+			}
+			for _, h := range b.hashEntries {
+				bucketIndex := h.hash % uint32(numBuckets)
+				restartIndex := uint8(h.restartIndex)
+
+				switch buckets[bucketIndex] {
+				case HashIndexNoEntry:
+					buckets[bucketIndex] = restartIndex
+				case restartIndex:
+					// same restart interval
+				case HashIndexCollision:
+					// already colision
+				default:
+					buckets[bucketIndex] = HashIndexCollision
+				}
+			}
+		} 
+	}
+
 	for _, restart := range b.restarts {
 		b.buf = binary.LittleEndian.AppendUint32(b.buf, restart)
 	}
 
 	b.buf = binary.LittleEndian.AppendUint32(b.buf, uint32(len(b.restarts)))
 
-	b.buf = binary.LittleEndian.AppendUint16(b.buf, 0)
+	b.buf = append(b.buf, buckets...)
+	b.buf = binary.LittleEndian.AppendUint16(b.buf, uint16(len(b.buckets)))
+
+	b.buckets = buckets
 
 	b.finished = true
 	return b.buf, nil

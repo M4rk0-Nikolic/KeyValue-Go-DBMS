@@ -93,20 +93,18 @@ type BlockHandle struct {
 
 type BlockTrailer struct {
 	Compression CompressionType
-	CRC32      uint32
+	CRC32 uint32
 }
 
-//type Footer struct {
-//	BlockIndex BlockHandle
-//	MetaIndex BlockHandle
-//}
+type Footer struct {
+	BlockIndex BlockHandle
+	MetaIndex BlockHandle
+}
 
-// BlockIndexEntry is one entry in the block index block.
-// Key is the last internal key of the data block (upper bound). A lookup
-// selects the first index entry whose Key >= target. Separator shortening can
-// replace Key with a shorter separator later.
+// Key is the last internal key of the data block (upper bound)
+// Separator shortening can replace Key with a shorter separator later
 type BlockIndexEntry struct {
-	Key    record.InternalKey
+	Key record.InternalKey
 	Handle BlockHandle
 }
 
@@ -119,31 +117,29 @@ const (
 )
 
 type MetaIndexEntry struct {
-	Name   string
+	Name string
 	Handle BlockHandle
 }
 
-// DataBlockHashIndex is stored at the end of a data block payload.
-// Buckets: 0..253 restart interval, 254 collision, 255 empty.
-// Bucket index = murmur3.Sum32(userKey) % len(Buckets).
-type DataBlockHashIndex struct {
-	Buckets []byte
+type HashIndexEntry struct {
+    hash uint32
+    restartIndex uint32
 }
 
 type TableOptions struct {
 	BlockSize uint64 // target uncompressed block payload size
 	RestartInterval int
-	HashIndexEnabled  bool
+	HashIndexEnabled bool
 	HashIndexLoadFactor float64
 	BloomFalsePositiveRate float64
 	Compression CompressionType
 }
 
 type TableProperties struct {
-	EntryCount     uint64
+	EntryCount uint64
 	DataBlockCount uint64
-	MinUserKey     []byte
-	MaxUserKey     []byte
-	MinTimestamp   uint64
-	MaxTimestamp   uint64
+	MinUserKey []byte
+	MaxUserKey []byte
+	MinTimestamp uint64
+	MaxTimestamp uint64
 }

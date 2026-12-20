@@ -1,4 +1,4 @@
-package sstable
+package old
 
 import (
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
@@ -49,58 +49,7 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 	}
 	dataOffset.End = fileOffset
 
-	// Then Index Blocks
-	indexOffset.Start = fileOffset
-	n := 0
-	for i, hasNext := iterator.Next(); hasNext == true; {
-		indexEntry := IndexEntry {
-			Offset: IndexOffsets[n],
-    		KeyLength: uint64(len(i.Key)),
-			Key: []byte(i.Key),
-		}.Serialize()
-		
-		bytesWritten, hashes, err := fragment.SstableWrite(indexEntry, fileOffset, fileName, blockManager, true)
-		if err != nil{
-			fmt.Println(err)
-			return SSTableManager{}
-		}
-
-		fileOffset += bytesWritten
-		for _, hash := range hashes {
-			BlockHashes = append(BlockHashes, Hash(hash))
-		}
-		n++
-	}
-	indexOffset.Start = fileOffset
-
-	// Then Sparse Index (Summary)
-	summaryOffset.Start = fileOffset
-	n = 0
-	var indexEntry []byte
-	for i, hasNext := iterator.Next(); hasNext == true; {
-		if uint64(n) % SummarySparcity == 0 {
-			indexEntry = IndexEntry {
-				Offset: IndexOffsets[n],
-				KeyLength: uint64(len(i.Key)),
-				Key: []byte(i.Key),
-			}.Serialize()
-		}
-		
-		bytesWritten, hashes, err := fragment.SstableWrite(indexEntry, fileOffset, fileName, blockManager, true)
-		if err != nil{
-			fmt.Println(err)
-			return SSTableManager{}
-		}
-
-		fileOffset += bytesWritten
-		for _, hash := range hashes {
-			BlockHashes = append(BlockHashes, Hash(hash))
-		}
-		n++
-	}
-	summaryOffset.Start = fileOffset
-	
-	// Then MetaBlock??? (Merkle Tree???) Blocks
+	// Then MetaBlock Block
 	MerkleOffset.Start = fileOffset
 	merkle := MerkleTree {
 		Hashes: BuildTree(BlockHashes),
@@ -114,27 +63,7 @@ func GenerateTable(iterator lsm.Iterator, generation uint64, blockManager *bm.Bl
 
 	fileOffset += bytesWritten
 
-	MerkleOffset.Start = fileOffset
-
-	// Then Filter Block
-	filterOffset.Start = fileOffset
-	
-	filter, err := probabilistic.CreateBloomFilter(uint(recordCount), 0.05)
-	if err != nil{
-		fmt.Println(err)
-		return SSTableManager{}
-	}
-	filterBytes := filter.Serialize()
-	
-	bytesWritten, _, err = fragment.SstableWrite(filterBytes, fileOffset, fileName, blockManager, false)
-	if err != nil{
-		fmt.Println(err)
-		return SSTableManager{}
-	}
-
-	filterOffset.Start = fileOffset
-
-	// Finally Footer Block
+	// Footer Block
 	footer := Footer {
 		DataOffset: dataOffset,
 		FilterOffset: filterOffset, 

@@ -1,14 +1,14 @@
-package sstable
+package old
 
 import (
     "encoding/binary"
 )
 
 type BlobIndex struct {
-    FileID      uint64
-    Offset      uint64
-    Size        uint64
-    CRC32       uint32
+    FileID uint64
+    Offset uint64
+    Size  uint64
+    CRC32 uint32
     Compression uint8
 }
 
@@ -21,4 +21,3 @@ func (b BlobIndex) Serialize() []byte {
     
     return append(buf, b.Compression)
 }
-
