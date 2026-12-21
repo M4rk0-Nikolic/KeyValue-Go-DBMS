@@ -10,18 +10,7 @@ const (
 	NumberofOpsSize = 2
 	ValueSizeSize = 8
 	TcSize = 8
-
-	CrcSize = 4
-	SizeSize = 2
-	TypeSize = 1
-	Total = CrcSize + SizeSize + TypeSize
 )
-
-type WAL interface {
-	Append(entry record.Entry) error
-	AppendBatch(entries []record.Entry) error
-	Recover(lastSequenceNumber uint64, memtable *memtable.Memtable) ([]record.Entry, error)
-}
 
 type Operation struct {
 	KeySize uint64
@@ -46,4 +35,7 @@ type SegWAL struct {
 	Segments []WALSegment
 	HotSegment WALSegment
 	BlockManager *bm.BlockManager
+
+	buffer chan Write
+	sequenceNumber record.SequenceNumber
 }

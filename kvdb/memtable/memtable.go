@@ -6,8 +6,8 @@ import (
 )
 
 type Memtable interface {
-    Put(entry record.Record) error
-    Get(key string) (record.Record, bool)
+    Put(entry record.Entry) error
+    Get(key string) (record.Entry, bool)
     Delete(key string, timestamp uint64) error
 
     NewPrefixIterator(prefix string) (lsm.Iterator, error)

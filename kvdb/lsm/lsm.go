@@ -6,8 +6,8 @@ import (
 
 type LSMTree interface {
 
-	PrefixScan(prefix string, pageNumber, pageSize uint64) ([]record.Record, error)
-	RangeScan(min, max string, pageNumber, pageSize uint64) ([]record.Record, error)
+	PrefixScan(prefix string, pageNumber, pageSize uint64) ([]record.Entry, error)
+	RangeScan(min, max string, pageNumber, pageSize uint64) ([]record.Entry, error)
 	PrefixIterator(prefix string) (Iterator, error)
 	RangeIterator(min, max string) (Iterator, error)
 

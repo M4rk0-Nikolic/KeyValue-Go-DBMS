@@ -2,7 +2,7 @@
 Written for linux and other POSIX or POSIX-compliant operating systems. Optimized for large amounts of write operations therefore poorer for read heavy applications.
 All Docker configuration files (`Dockerfile`, `docker-compose.yml`) can be found in the root directory. `config.yml` allows for changes to the behaviour of the system.
 
-# Usage and configuration
+# Usage
 In `console` mode the engine reads commands from standard input:
 
 ```text
@@ -15,41 +15,15 @@ PREFIX_ITERATE <prefix>     # then: next / stop
 RANGE_ITERATE <min> <max>   # then: next / stop
 ```
 
-The following is configurable:
-
-```yaml
-Mode: "console" # Can be "server" to listen on some port
-BlockManager:
-  BlockSizeInKB: 0 # Must be 4, 8 or 16
-  BlockCacheSize: 0
-WAL:
-  LengthOfSegInBlocks: 0
-SStable:
-  SummarySparcity: 0
-Memtable:
-  MaxSizeInKB: 0
-  MaxAmountOfEntries: 0
-  AmountOfMemtablesInMemory: 0
-Cache:
-  SizeInKB: 0
-DataCopies:
-  BackupUsed: ""
-TokenBucket:
-  NumberOfTokens: 0
-  ResetIntervalInMs: 0
-```
-
 In `server` mode the engine speaks over a localhost port
 
 # Architecture
-- Memtables 
-- Segmented WAL
-- SSTables with their respective parts (compression, data, hash block index, filter ...)
-- LSM tree
-- Probabalistic data structures
 
 ## Read Path
 ![Read Path](read_path.png)
+
+## Write Path
+
 
 # Supported Operations
 
@@ -259,5 +233,31 @@ INCREMENTAL_BACKUP <dir> [base=<dir>]
 ```
 
 ---
+
+# Configuration
+The following is configurable:
+
+```yaml
+Mode: "console" # Can be "server" to listen on some port
+BlockManager:
+  BlockSizeInKB: 0 # Must be 4, 8 or 16
+  BlockCacheSize: 0
+WAL:
+  LengthOfSegInBlocks: 0
+SStable:
+  SummarySparcity: 0
+Memtable:
+  MaxSizeInKB: 0
+  MaxAmountOfEntries: 0
+  AmountOfMemtablesInMemory: 0
+Cache:
+  SizeInKB: 0
+DataCopies:
+  BackupUsed: ""
+TokenBucket:
+  NumberOfTokens: 0
+  ResetIntervalInMs: 0
+```
+
 
 # Performance Details

@@ -35,7 +35,7 @@ func NewBlockManager() *BlockManager {
     }
 }
 
-func (bm *BlockManager) Add(block Block) {
+func (bm *BlockManager) add(block Block) {
 	id := block.ID
 	
 	// Not in cache
@@ -56,7 +56,7 @@ func (bm *BlockManager) Add(block Block) {
 
 }
 
-func (bm *BlockManager)IsCached(blockid BlockID) bool{
+func (bm *BlockManager) isCached(blockid BlockID) bool{
 	if _, isCached := bm.Blocks[blockid]; isCached {
 		return true
 	}
@@ -65,11 +65,11 @@ func (bm *BlockManager)IsCached(blockid BlockID) bool{
 
 func (bm *BlockManager) ReadBlock(path string, blockNumber uint64) ([]byte, error){
 	blockid := BlockID{path, blockNumber}
-	if present := bm.IsCached(blockid); present{
+	if present := bm.isCached(blockid); present{
 		element := bm.Blocks[blockid]
-		block := element.Value.(Block) // type assertion? Need to convert to Block here in order to access Data field, elements of the array are otherwise type any
+		block := element.Value.(Block)
 		
-		bm.Add(Block { ID: blockid, Data: block.Data })
+		bm.add(Block { ID: blockid, Data: block.Data })
 		return block.Data, nil
 	}
 
@@ -90,14 +90,13 @@ func (bm *BlockManager) ReadBlock(path string, blockNumber uint64) ([]byte, erro
         return []byte{}, errors.New("Failed to read file.")
     }
 
-	bm.Add(Block { ID: blockid, Data: block })
+	bm.add(Block { ID: blockid, Data: block })
 
 	return block, nil
 }
 
-
 // In order to create file call WriteBlock(path string, 0, data []byte)
-func (bm *BlockManager) WriteBlock(path string, blockNumber uint64, data []byte) error{
+func (bm *BlockManager) WriteBlock(path string, blockNumber uint64, data []byte, shouldSync bool) error{
 	file, err := os.OpenFile(path, os.O_CREATE | os.O_WRONLY, 0644)
 
 	if err != nil {
@@ -115,17 +114,18 @@ func (bm *BlockManager) WriteBlock(path string, blockNumber uint64, data []byte)
 	}
 	file.WriteAt(data, int64(offset))
 
-	err = file.Sync()
+	if shouldSync {
+		err = file.Sync()
 
-	if err != nil {
-		log.Println("Failed to sync block.")
-        return errors.New("Failed to sync block.")
-    }
+		if err != nil {
+			log.Println("Failed to sync block.")
+			return errors.New("Failed to sync block.")
+		}
+	}
 
 	if _, present := bm.Blocks[blockid]; present {
-		bm.Add(Block{ ID: blockid, Data: data }) // If in cache update, but do not insert if not in cache
+		bm.add(Block{ ID: blockid, Data: data }) // If in cache update, but do not insert if not in cache
 	}
 
 	return nil
-
 }
