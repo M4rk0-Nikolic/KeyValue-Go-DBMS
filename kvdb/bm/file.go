@@ -21,10 +21,10 @@ func (bm *BlockManager) ReadFile(path string, offset int, size int) ([]byte, err
 		if err != nil { return []byte{}, err }
 
 		copy(payload[ptr:], block)
-		ptr += BlockSize
+		ptr += int(BlockSize)
 	}
 
-	first, err := bm.ReadBlock(path, uint64(lastBlock))
+	first, err = bm.ReadBlock(path, uint64(lastBlock))
 	copy(payload[ptr:], first[lastBlockOffset:])
 	if err != nil { return []byte{}, err }
 
@@ -34,8 +34,8 @@ func (bm *BlockManager) ReadFile(path string, offset int, size int) ([]byte, err
 func (bm *BlockManager) WriteFile(path string, offset int, payload []byte) error{
 	firstBlock := uint64(offset) / BlockSize
 	firstBlockOffset := BlockSize - (uint64(offset) % BlockSize)
-	lastBlock := (uint64(offset)+len(payload)) / BlockSize
-	lastBlockOffset := (uint64(offset)+len(payload)) % BlockSize
+	lastBlock := (uint64(offset) + uint64(len(payload))) / BlockSize
+	lastBlockOffset := (uint64(offset) + uint64(len(payload))) % BlockSize
 
 	ptr := 0
 
@@ -44,13 +44,12 @@ func (bm *BlockManager) WriteFile(path string, offset int, payload []byte) error
 	copy(first[firstBlockOffset:], payload[ptr:])
 	err = bm.WriteBlock(path, uint64(firstBlock), first, false)
 	if err != nil { return err }
-	ptr += firstBlockOffset
+	ptr += int(firstBlockOffset)
 
-	var block []byte
 	for firstBlock < lastBlock{
-		err = bm.WriteBlock(path, uint64(firstBlock), payload[ptr:ptr+BlockSize], false)
+		err = bm.WriteBlock(path, uint64(firstBlock), payload[ptr:ptr+int(BlockSize)], false)
 		if err != nil { return err }
-		ptr += BlockSize
+		ptr += int(BlockSize)
 	}
 
 	last, err := bm.ReadBlock(path, uint64(lastBlock))

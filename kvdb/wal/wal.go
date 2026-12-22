@@ -19,12 +19,9 @@ import (
 var BlockSize uint64 = config.Global.BlockManager.BlockSizeInKB * 1024
 var BlocksInSegment uint64 = config.Global.WAL.LengthOfSegInBlocks
 
-type WAL interface {
-	Append(entry record.Entry) error
-	AppendBatch(entries []record.Entry) error
-	DeleteRange(first record.Entry, last record.Entry) error
-	Recover(lastSequenceNumber uint64, memtable *memtable.Memtable) ([]record.Entry, error)
-}
+func (segwal *SegWAL) Append(entry *record.Entry){ }
+func (segwal *SegWAL) AppendBatch(entries []*record.Entry){ }
+func (segwal *SegWAL) DeleteRange(first *record.Entry, last *record.Entry){ }
 
 func NewSegWAL(bm *BlockManager, latestSequenceNumber uint64, keyspaceDir string) *SegWAL {
 	sw := &SegWAL{

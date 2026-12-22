@@ -5,24 +5,27 @@ import (
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
 )
 
+type EntryType uint8
+
 const (
-	KeysizeSize = 8
-	NumberofOpsSize = 2
-	ValueSizeSize = 8
-	TcSize = 8
+	Singlton EntryType = iota
+	BatchWrite
+	RangeDelete
 )
 
-type Operation struct {
-	KeySize uint64
-	ValueSize uint64
-	Key []byte
-	Value []byte
+const WALCanary uint64 = 0xDEADBEEFFEEDFACE
+
+type WAL interface {
+	Append(entry *record.Entry) error
+	AppendBatch(entries []*record.Entry) error
+	DeleteRange(first *record.Entry, last *record.Entry) error
+	Recover(lastSequenceNumber uint64, memtable *memtable.Memtable) ([]record.Entry, error)
 }
 
-type Entry struct {
-	NumberOfOperations uint16
-	Operations []Operation
-	TC uint64
+type Batch struct {
+	Type EntryType
+	Timestamp uint64
+	Operations []record.Entry
 }
 
 type WALSegment struct {

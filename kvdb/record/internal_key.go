@@ -8,6 +8,11 @@ import (
 	"github.com/twmb/murmur3"
 )
 
+var (
+    ErrInvalidVarint = errors.New("record: invalid varint")
+	ErrIncompleteEntry = errors.New("record: incomplete entry")
+)
+
 const (
 	TimestampSize = 8
 	InternalKeyTrailerSize = 8
@@ -60,9 +65,10 @@ func DecodeInternalKey(data []byte) (InternalKey, error) {
 		return InternalKey{}, errors.New("record: internal key too short")
 	}
 
-	UserKey := data[:InternalKeySuffixSize]
-	Timestamp := binary.LittleEndian.Uint64(data[:InternalKeySuffixSize])
-	Trailer := binary.LittleEndian.Uint64(data[InternalKeySuffixSize:])
+	keyLen := len(data) - InternalKeySuffixSize
+	UserKey := data[:keyLen]
+	Timestamp := binary.LittleEndian.Uint64(data[keyLen : keyLen+TimestampSize])
+	Trailer := binary.LittleEndian.Uint64(data[keyLen+TimestampSize:])
 
 	return InternalKey{
 		UserKey: UserKey,
@@ -105,4 +111,56 @@ func (k InternalKey) VisibleAt(timestamp, sequence uint64) bool {
 		return k.Timestamp < timestamp
 	}
 	return k.Sequence <= sequence
+}
+
+func (e Entry) Encode() []byte {
+    key := e.Key.Encode()
+    out := binary.AppendUvarint([]byte{}, uint64(len(key)))
+    out = append(out, key...)
+    out = binary.AppendUvarint(out, uint64(len(e.Value)))
+    out = append(out, e.Value...)
+    return out
+}
+
+func DecodeEntry(data []byte) (Entry, int, error) {
+	keyLen, n := binary.Uvarint(data)
+	if n == 0 {
+		return Entry{}, 0, ErrIncompleteEntry
+	}
+	if n < 0 {
+		return Entry{}, 0, ErrInvalidVarint
+	}
+
+	offset := n
+	if keyLen > uint64(len(data)-offset) {
+		return Entry{}, 0, ErrIncompleteEntry
+	}
+
+	keyEnd := offset + int(keyLen)
+	key, err := DecodeInternalKey(data[offset:keyEnd])
+	if err != nil {
+		return Entry{}, 0, err
+	}
+	offset = keyEnd
+
+	valueLen, n := binary.Uvarint(data[offset:])
+	if n == 0 {
+		return Entry{}, 0, ErrIncompleteEntry
+	}
+	if n < 0 {
+		return Entry{}, 0, ErrInvalidVarint
+	}
+	offset += n
+
+	if valueLen > uint64(len(data)-offset) {
+		return Entry{}, 0, ErrIncompleteEntry
+	}
+
+	valueEnd := offset + int(valueLen)
+	value := append([]byte(nil), data[offset:valueEnd]...)
+
+	return Entry{
+		Key:   key,
+		Value: value,
+	}, valueEnd, nil
 }

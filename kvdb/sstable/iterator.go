@@ -2,7 +2,6 @@ package sstable
 
 import (
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
-	// "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/fragment"
 	"errors"
 	"strings"
 )
@@ -26,7 +25,6 @@ func (it *sstableIterator) Stop() {
 }
 
 func (sstable SSTableManager)newIterator(key string, done func(key string) bool) (*sstableIterator, error) {
-	// footer, err := sstable.readFooter()
 
 	return &sstableIterator{}, nil
 }
