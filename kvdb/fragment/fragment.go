@@ -4,9 +4,7 @@ import (
 	"hash/crc32"
 	"errors"
 	"encoding/binary"
-	"crypto/sha256"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
 )
 
 var BlockSize uint64 = config.Global.BlockManager.BlockSizeInKB * 1024

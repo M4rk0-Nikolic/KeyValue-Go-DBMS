@@ -1,7 +1,7 @@
 package sstable
 
 import (
-	// "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
     // "github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/probabilistic"
@@ -15,7 +15,7 @@ var SummarySparcity uint64 = config.Global.SStable.SummarySparcity
 
 type SSTable interface{
     Seek(key string) (uint64, uint64, bool, bool, error)
-	// Get(key string) (record.Record, bool, error)
+	Get(key string) (record.Entry, bool, error)
 
 	NewIterator() (*sstableIterator, error)
     NewPrefixIterator(prefix string) (*sstableIterator, error)

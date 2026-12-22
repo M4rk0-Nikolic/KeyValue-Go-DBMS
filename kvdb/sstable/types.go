@@ -13,8 +13,7 @@ const (
 	FooterBlockIndexOffset = 0
 	FooterMetaIndexOffset = FooterBlockIndexOffset + BlockHandleSlotSize
 	FooterVersionOffset = FooterMetaIndexOffset + BlockHandleSlotSize
-	FooterFlagsOffset = FooterVersionOffset + 4
-	FooterReservedOffset = FooterFlagsOffset + 4
+	FooterReservedOffset = FooterVersionOffset + 4
 	FooterMagicOffset = FooterSize - 8
 
 	BlockTrailerSize = 5
@@ -111,9 +110,10 @@ type BlockIndexEntry struct {
 const (
 	MetaFilter = "filter"
 	MetaMerkle = "merkle"
-	MetaProperties = "properties"
+	MetaBlob = "blob"
+	MetaStats = "stats"
 	MetaRangeDeletions = "range_deletions"
-	MetaStructMeta = "struct_meta"
+	MetaStruct = "struct"
 )
 
 type MetaIndexEntry struct {
@@ -142,4 +142,6 @@ type TableProperties struct {
 	MaxUserKey []byte
 	MinTimestamp uint64
 	MaxTimestamp uint64
+	MinSequenceNumber uint64
+	MaxSequenceNumber uint64
 }

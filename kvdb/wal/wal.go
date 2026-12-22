@@ -1,19 +1,13 @@
 package wal
 
 import (
-	"errors"
-	"hash/crc32"
-	"log"
 	"os"
-	"sort"
 	"strconv"
 	"strings"
-	"time"
 
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/memtable"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/fragment"
 )
 
 var BlockSize uint64 = config.Global.BlockManager.BlockSizeInKB * 1024
@@ -23,13 +17,13 @@ func (segwal *SegWAL) Append(entry *record.Entry){ }
 func (segwal *SegWAL) AppendBatch(entries []*record.Entry){ }
 func (segwal *SegWAL) DeleteRange(first *record.Entry, last *record.Entry){ }
 
-func NewSegWAL(bm *BlockManager, latestSequenceNumber uint64, keyspaceDir string) *SegWAL {
+func NewSegWAL(blockManager *bm.BlockManager, latestSequenceNumber uint64, keyspaceDir string) *SegWAL {
 	sw := &SegWAL{
 		requests: make(chan Write, 1024),
-		sequenceNumber: record.SequenceNumber{}.Set(latestSequenceNumber),
 		keyspaceDir: keyspaceDir,
-		BlockManager: bm,
+		BlockManager: blockManager,
 	}
+	sw.sequenceNumber.Set(latestSequenceNumber)
 	go sw.append()
 	return sw
 }
@@ -54,8 +48,8 @@ func (segwal *SegWAL) swapSegment() {
 	segwal.SegmentBytes = 0
 }
 
-func (segwal *SegWAL) getWalSegements(walLogs *[]WALSegment) {
-	for n, entry := range entries {
+func (segwal *SegWAL) getWalSegements(entries []os.DirEntry, walLogs *[]WALSegment) {
+	for _, entry := range entries {
 		if !entry.IsDir() && (strings.HasPrefix(entry.Name(), "wal_")) && (strings.HasSuffix(entry.Name(), ".log")) {
 			seqStr := strings.TrimSuffix(strings.TrimPrefix(entry.Name(), "wal_"), ".log")
 			
@@ -64,7 +58,7 @@ func (segwal *SegWAL) getWalSegements(walLogs *[]WALSegment) {
 				continue
 			}
 			
-			walLogs = append(walLogs, WALSegment{SequenceNumber: uint16(seq), Path: entry.Name()})
+			*walLogs = append(*walLogs, WALSegment{SequenceNumber: uint16(seq), Path: entry.Name()})
 		}
 	}
 }

@@ -2,6 +2,7 @@ package wal
 
 import ( 
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/bm"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/memtable"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
 )
 
@@ -19,13 +20,23 @@ type WAL interface {
 	Append(entry *record.Entry) error
 	AppendBatch(entries []*record.Entry) error
 	DeleteRange(first *record.Entry, last *record.Entry) error
-	Recover(lastSequenceNumber uint64, memtable *memtable.Memtable) ([]record.Entry, error)
+	Recover(lastSequenceNumber uint64, mt memtable.Memtable) ([]record.Entry, error)
 }
 
 type Batch struct {
 	Type EntryType
 	Timestamp uint64
 	Operations []record.Entry
+}
+
+// Placeholder until WAL entry serialization is implemented.
+type Entry struct {
+	TC uint64
+	NumberOfOperations uint64
+}
+
+func DeserializeEntry(data []byte) (Entry, int, error) {
+	return Entry{}, 0, nil
 }
 
 type WALSegment struct {
@@ -39,6 +50,7 @@ type SegWAL struct {
 	HotSegment WALSegment
 	BlockManager *bm.BlockManager
 
-	buffer chan Write
+	requests chan Write
+	keyspaceDir string
 	sequenceNumber record.SequenceNumber
 }

@@ -1,23 +1,18 @@
 package wal
 
 import (
-	"errors"
 	"hash/crc32"
 	"log"
 	"os"
 	"sort"
-	"strconv"
-	"strings"
-	"time"
 
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/config"
+	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/fragment"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/memtable"
 	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/record"
-	"github.com/M4rk0-Nikolic/KeyValue-Go-DBMS/kvdb/fragment"
 )
 
 
-func (segwal SegWAL) Recover(lastSequenceNumber uint64, memtable *memtable.Memtable) error {
+func (segwal SegWAL) Recover(lastSequenceNumber uint64, mt memtable.Memtable) error {
 	err := os.MkdirAll("../data/wal", 0755)
 	if err != nil {
 		return err
@@ -29,7 +24,7 @@ func (segwal SegWAL) Recover(lastSequenceNumber uint64, memtable *memtable.Memta
 	}
 
 	var walLogs []WALSegment = []WALSegment{}
-	segwal.getWalSegements(&walLogs)
+	segwal.getWalSegements(entries, &walLogs)
 	
 	var walEntries []Entry
 	var buffer []byte
@@ -84,13 +79,13 @@ func (segwal SegWAL) Recover(lastSequenceNumber uint64, memtable *memtable.Memta
 						buffer = buffer[:0]
 					}
 					appendEntry(f.Payload)
-				case Start:
+				case fragment.Start:
 					if fragmentStarted {
 						log.Println("wal: failed to recover one record.")
 					}
 					fragmentStarted = true
 					buffer = append(buffer[:0], f.Payload...)
-				case Middle:
+				case fragment.Middle:
 					if !fragmentStarted {
 						log.Println("wal: failed to recover one record.")
 						fragmentStarted = false
@@ -98,7 +93,7 @@ func (segwal SegWAL) Recover(lastSequenceNumber uint64, memtable *memtable.Memta
 						continue
 					}
 					buffer = append(buffer, f.Payload...)
-				case End:
+				case fragment.End:
 					if !fragmentStarted {
 						log.Println("wal: failed to recover one record.")
 						fragmentStarted = false
@@ -120,16 +115,16 @@ func (segwal SegWAL) Recover(lastSequenceNumber uint64, memtable *memtable.Memta
 
 	for _, entry := range walEntries{
 		if entry.NumberOfOperations == 0 {
-			err := memtable.Put()
+			err := mt.Put(record.Entry{})
 			if err != nil{
 				log.Println("wal: failed to recover one record. (memtable issue)") 
 			}
 			continue
 		}
 		
-		err := memtable.Put()
+		err := mt.Put(record.Entry{})
 		if err != nil{
-			return 
+			return err
 		}
 	}
 
